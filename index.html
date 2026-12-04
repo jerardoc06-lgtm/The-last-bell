@@ -83,7 +83,7 @@ let uiScale=1,confirmAt=0;
 const bolts=[],hazards=[];
 const keys={l:0,r:0,j:0,a:0,d:0,h:0,e:0};
 const want={a:0,d:0};
-const K={cp:0,hp:100,maxhp:100,dmg:25,flask:3,maxflask:3,sigils:[0,0,0,0,0],hammer:0,warden:0,bossDead:0,kills:0,endings:[],midDead:0,relic:0,mute:0,fx:2,story:0,text:1};
+const K={cp:0,hp:100,maxhp:100,dmg:25,flask:3,maxflask:3,sigils:[0,0,0,0,0],hammer:0,warden:0,bossDead:0,kills:0,endings:[],relic:0,mute:0,fx:2,story:0,text:1};
 
 const NAMES={refugee:'REFUGEE',warden:'THE WARDEN',candle:'CANDLEWIFE',pilgrim:'BLIND PILGRIM'};
 const ENDINGS={
@@ -128,7 +128,7 @@ function audio(){
       o.type=i?'sine':'triangle';o.frequency.value=55*(1+i*.5);
       og.gain.value=i?.18:.4;o.connect(og);og.connect(lp);o.start();osc.push(o);
     }
-    amb={g,lp,osc,slot:-1,boss:0};
+    amb={g,lp,osc,boss:0};
     ambZone();
   }catch(e){}
   return amb;
@@ -144,9 +144,9 @@ function ambBoss(on){
   if(!amb)return;
   amb.boss=on?1:0;
   amb.lp.frequency.value=on?900:520;
-  amb.g.gain.value=K.mute?0:(on?.14:.085);
+  ambGain();
 }
-function ambSet(){
+function ambGain(){
   if(!amb)return;
   amb.g.gain.value=K.mute?0:(amb.boss?.14:.085);
 }
@@ -155,7 +155,7 @@ function ambSet(){
 function save(){
   try{localStorage.setItem(SAVE,JSON.stringify({cp:K.cp,hp:K.hp,maxhp:K.maxhp,dmg:K.dmg,flask:K.flask,maxflask:K.maxflask,
     sigils:K.sigils,hammer:K.hammer,warden:K.warden,bossDead:K.bossDead,kills:K.kills,endings:K.endings,
-    midDead:K.midDead,relic:K.relic,mute:K.mute,fx:K.fx,story:K.story,text:K.text}))}catch(e){}
+    relic:K.relic,mute:K.mute,fx:K.fx,story:K.story,text:K.text}))}catch(e){}
   saved=true;
 }
 function load(){
@@ -166,24 +166,27 @@ function load(){
   K.sigils=Array.isArray(s.sigils)&&s.sigils.length===5?s.sigils.slice():[0,0,0,0,0];
   K.hammer=s.hammer?1:0;K.warden=s.warden|0;K.bossDead=s.bossDead?1:0;K.kills=s.kills|0;
   K.endings=Array.isArray(s.endings)?s.endings.slice():[];
-  K.midDead=s.midDead?1:0;K.relic=s.relic?1:0;K.mute=s.mute?1:0;
+  K.relic=s.relic?1:0;K.mute=s.mute?1:0;
   K.fx=s.fx===1?1:2;K.story=s.story?1:0;K.text=s.text===2?2:1;
-  uiScale=K.text===2?1.28:1;
+  setText();
   syncK();
-  K.hp=clamp(K.hp,1,K.maxhp);
   saved=true;
   return true;
 }
 
 /* ----------------------------------------------------------------- level */
 let cracks=[];
+/* everything about each dead thing, in one table */
+const FOES={
+  skeleton:{w:12,h:26,hp:60,dmg:25,walk:30,chase:55},
+  mourner:{w:12,h:30,hp:80,dmg:22,walk:42,chase:72,bolt:{gap:56,cd:2.6,delay:1.8,vy:[0]}},
+  penitent:{w:12,h:26,hp:70,dmg:26,walk:26,chase:46},
+  choir:{w:20,h:38,hp:220,dmg:24,walk:18,chase:34,bolt:{gap:70,cd:2.5,delay:1.6,vy:[-26,0,26]}}
+};
 function mkFoe(px,min,max,kind){
-  const big=kind==='choir',sk=kind!=='mourner'&&!big,h=big?38:(sk?26:30);
-  const e={x:px,min,max,kind,y:230-h,w:big?20:12,h,face:-1,hp:sk?60:80,maxhp:sk?60:80,dmg:sk?25:22,
-    walk:sk?30:42,chase:sk?55:72,state:'walk',t:0,flash:0};
-  if(big){e.hp=e.maxhp=220;e.dmg=24}
-  if(kind==='penitent'){e.hp=e.maxhp=70;e.dmg=26;e.walk=26;e.chase=46}
-  return e;
+  const f=FOES[kind]||FOES.skeleton;
+  return{x:px,min,max,kind,y:230-f.h,w:f.w,h:f.h,face:-1,hp:f.hp,maxhp:f.hp,dmg:f.dmg,
+    walk:f.walk,chase:f.chase,state:'walk',t:0,flash:0};
 }
 function buildZone(zi,o){
   const g=(a,b)=>solids.push([o+a,230,b-a,40]);
@@ -269,14 +272,19 @@ function spawn(px,py){
 function syncK(){
   K.maxhp=100+(K.relic?20:0);
   K.maxflask=(K.warden>=2?4:3)+(K.story?1:0);
-  K.hp=Math.min(K.hp,K.maxhp);
+  K.hp=clamp(K.hp,1,K.maxhp);
   K.flask=Math.min(K.flask,K.maxflask);
 }
 function F(px){x.font=Math.round(px*uiScale)+'px Georgia'}
-function newGame(){
-  const ends=K.endings.slice(),st={mute:K.mute,fx:K.fx,story:K.story,text:K.text};
-  Object.assign(K,{cp:0,hp:100,maxhp:100,dmg:25,flask:3,maxflask:3,sigils:[0,0,0,0,0],hammer:0,warden:0,bossDead:0,midDead:0,relic:0,kills:0,endings:ends,mute:st.mute,fx:st.fx,story:st.story,text:st.text});
+function setText(){uiScale=K.text===2?1.28:1}
+/* a fresh vigil keeps the endings and the settings, not the road behind you */
+function resetRun(){
+  const keep=K.endings.slice(),st={mute:K.mute,fx:K.fx,story:K.story,text:K.text};
+  Object.assign(K,{cp:0,hp:100,maxhp:100,dmg:25,flask:3,maxflask:3,sigils:[0,0,0,0,0],hammer:0,warden:0,bossDead:0,relic:0,kills:0,endings:keep,mute:st.mute,fx:st.fx,story:st.story,text:st.text});
   syncK();K.hp=K.maxhp;
+}
+function newGame(){
+  resetRun();
   buildWorld();spawn(shrines[0].x+10,202);
   mode='play';dlg=null;ending=0;
   msg='The bell waits at the end of the road.';msgT=3.4;bannerTxt=ZONES[0].name;bannerT=2.6;
@@ -362,7 +370,7 @@ function talk(n){
       lines=['Past the drowned pews. Climb the pillars.','The hammer is heavy. So is the debt.'];
     }else if(K.warden<2){
       lines=['The hammer. You carried it up.','Take my edge, knight. Strike deeper than steel.'];
-      K.warden=2;K.dmg=35;K.maxflask=4;K.flask=K.maxflask;
+      K.warden=2;K.dmg=35;syncK();K.flask=K.maxflask;
       msg='Blade sharpened. Flask widened.';msgT=2.6;snd('pick');save();
     }else{
       lines=['The bell-warden waits behind the seal in the temple.','When the club rises, jump. When it charges, roll.'];
@@ -496,26 +504,16 @@ function hurt(n,fromX){
 function foeStep(e,d){
   if(e.hp<=0)return;
   e.t-=d;e.flash-=d;
-  /* mourners spit a curse from a distance, so standing still is never safe */
-  if(e.kind==='mourner'&&e.state==='walk'){
-    if(e.boltT===undefined)e.boltT=1.8;
+  /* the dead that throw: one curse from a mourner, three at once from the Choir */
+  const thrower=FOES[e.kind].bolt;
+  if(thrower&&e.state==='walk'){
+    if(e.boltT===undefined)e.boltT=thrower.delay;
     e.boltT-=d;
     const gapX=Math.abs(p.x+6-(e.x+e.w/2));
-    if(e.boltT<=0&&gapX>56&&gapX<300&&Math.abs(p.y-e.y)<44){
-      e.boltT=2.6;
-      bolts.push({x:e.x+e.w/2,y:212,vx:(Math.sign(p.x-e.x)||1)*150,vy:0,life:2.4});
-      snd('cast');
-    }
-  }
-  /* the Choir sends three curses at once when it has the room */
-  if(e.kind==='choir'&&e.state==='walk'){
-    if(e.volleyT===undefined)e.volleyT=1.6;
-    e.volleyT-=d;
-    const gapX=Math.abs(p.x+6-(e.x+e.w/2));
-    if(e.volleyT<=0&&gapX>70&&gapX<300&&Math.abs(p.y-e.y)<56){
-      e.volleyT=2.5;
-      const dir=Math.sign(p.x-e.x)||1,by=e.y-16;
-      for(const vy of [-38,0,38])bolts.push({x:e.x+e.w/2,y:by,vx:dir*150,vy,life:2.6});
+    if(e.boltT<=0&&gapX>thrower.gap&&gapX<300&&Math.abs(p.y-e.y)<56){
+      e.boltT=thrower.cd;
+      const dir=Math.sign(p.x-e.x)||1;
+      for(const vy of thrower.vy)bolts.push({x:e.x+e.w/2,y:212,vx:dir*150,vy,life:2.6});
       snd('cast');
     }
   }
@@ -538,11 +536,12 @@ function foeStep(e,d){
   }
   const dx=p.x-e.x,near=Math.abs(p.y-e.y)<34;
   if(e.state==='walk'){
-    const chase=near&&Math.abs(dx)<130;
+    const chase=near&&Math.abs(dx)<130,stand=e.kind==='choir'?110:e.kind==='penitent'?40:28;
     if(chase)e.face=Math.sign(dx)||1;
-    if(chase&&Math.abs(dx)<(e.kind==='penitent'?40:28)){
+    /* the Choir holds its distance and its volley is the attack; the rest close in */
+    if(chase&&Math.abs(dx)<stand){
       if(e.kind==='penitent'){e.state='guard';e.t=1.4}
-      else{e.state='wind';e.t=.5;snd('warn')}
+      else if(e.kind!=='choir'){e.state='wind';e.t=.5;snd('warn')}
     }else{
       e.x+=e.face*(chase?e.chase:e.walk)*d;
       if(e.x<e.min){e.x=e.min;if(!chase)e.face=1}
@@ -1072,26 +1071,11 @@ function fog(){
     x.fillRect(fx,205+(i%3)*12,150,22);
   }
 }
-/* near silhouettes that drift faster than the world, for depth */
+/* one near silhouette per region, drifting faster than the world */
+const FORE={0:[0,-4,9,30],1:[22,254,44,16],2:[0,-4,12,108],3:[32,244,52,26],4:[12,-4,7,78]};
 function foreground(){
-  const zi=zone||0,o=cam*1.4;
-  const i0=Math.floor(o/230)-1,i1=Math.ceil((o+W)/230)+1;
-  for(let i=i0;i<=i1;i++){
-    const a=i*230-o,n=Math.abs((i*53+zi*17)%13);
-    if(zi===0){
-      R('rgba(7,5,13,.75)',a,-4,9,26+n);
-      R('rgba(7,5,13,.75)',a+74,-4,6,14+n);
-    }else if(zi===1){
-      R('rgba(7,5,13,.7)',a+22,H-16,44,16);
-    }else if(zi===2){
-      R('rgba(7,5,13,.8)',a,-4,12,H*.4);
-      R('rgba(7,5,13,.8)',a-6,-4,24,9);
-    }else if(zi===3){
-      R('rgba(7,5,13,.65)',a+32,H-24-(n%14),52,24+(n%14));
-    }else{
-      R('rgba(7,5,13,.75)',a+12,-4,7,H*.28);
-    }
-  }
+  const f=FORE[zone||0],o=cam*1.4,gap=230;
+  for(let i=Math.floor(o/gap)-1;i*gap-o<W+gap;i++)R('rgba(7,5,13,.78)',i*gap-o+f[0],f[1],f[2],f[3]);
 }
 function hud(){
   if(mode==='title'||mode==='ending'||mode==='gallery'||!p)return;
@@ -1099,18 +1083,15 @@ function hud(){
   R('#15131f',6,6,20,18);R('#3b3a47',7,7,18,16);
   R(GOLD,12,11,2,8);R(GOLD,16,11,2,8);
   const hw=Math.max(0,clamp(K.hp,0,100))*1.2;
-  R('#15131f',32,7,126,14);R('#3b3a47',33,8,124,12);
-  R(RED,35,10,hw,8);R('rgba(255,255,255,.14)',35,10,hw,1);
-  F(9);x.textAlign='left';
-  x.fillStyle='rgba(8,7,14,.9)';x.fillText('HP',39,19);
-  x.fillStyle='rgba(232,235,243,.85)';x.fillText('HP',38,18);
+  F(9);x.textAlign='left';x.fillStyle=DIM;
+  x.fillText('HP',28,18);x.fillText('ST',28,32);
+  R('#15131f',42,7,126,14);R('#3b3a47',43,8,124,12);
+  R(RED,45,10,hw,8);R('rgba(255,255,255,.14)',45,10,hw,1);
   const sf=stamFlash>0&&Math.sin(t*34)>0;
-  R('#15131f',32,23,126,11);R('#3b3a47',33,24,124,9);
-  R(sf?RED:GRN,35,26,Math.max(0,clamp(p.st,0,100)*1.2),5);
-  x.fillStyle='rgba(8,7,14,.9)';x.fillText('ST',39,33);
-  x.fillStyle='rgba(232,235,243,.85)';x.fillText('ST',38,32);
+  R('#15131f',42,23,126,11);R('#3b3a47',43,24,124,9);
+  R(sf?RED:GRN,45,26,Math.max(0,clamp(p.st,0,100)*1.2),5);
   for(let i=0;i<K.maxflask;i++){
-    const fx=33+i*11,has=i<K.flask;
+    const fx=40+i*11,has=i<K.flask;
     R(has?GOLD:'#3b3a47',fx+2,37,4,2);
     R(has?GOLD:'#3b3a47',fx+1,39,6,7);
     R(has?'#f0d79d':'#24222e',fx+2,40,2,4);
@@ -1202,29 +1183,33 @@ function endCard(){
   x.fillText('USE — return to the title',W/2,212);
   x.fillText('endings found  '+K.endings.length+' / 3',W/2,234);
 }
+/* one geometry for both drawing and hit-testing the menu */
+const MENU={mx:14,mw:192,my:46,mh:20,ox:228,ow:238,oy:40,og:26,oh:22};
+const SHORT=['ASHEN WOOD','HOLLOW SAINTS','CATHEDRAL BELOW','BROKEN SPIRE','THE LAST BELL'];
 function menuRows(){
-  return[
-    {id:'resume',y:40,label:'Resume'},
-    {id:'sound',y:66,label:'Sound · '+(K.mute?'off':'on')},
-    {id:'flash',y:92,label:'Flashes · '+(K.fx===1?'reduced':'full')},
-    {id:'text',y:118,label:'Text · '+(K.text===2?'large':'normal')},
-    {id:'vigil',y:144,label:'Vigil · '+(K.story?'story':'standard')},
-    {id:'abandon',y:170,label:'Abandon the vigil'}
+  const rows=[
+    ['resume','Resume'],
+    ['sound','Sound · '+(K.mute?'off':'on')],
+    ['fx','Effects · '+(K.fx===1?'reduced':'full')],
+    ['text','Text · '+(K.text===2?'large':'normal')],
+    ['vigil','Vigil · '+(K.story?'story':'standard')],
+    ['abandon','Abandon the vigil']
   ];
+  return rows.map((r,i)=>({id:r[0],label:r[1],y:MENU.oy+i*MENU.og}));
 }
+/* rows are picked by their midpoint band, so a tap never falls in the gap between two */
 function menuTap(cp){
-  for(let i=0;i<5;i++){
-    if(cp.x>=14&&cp.x<=206&&cp.y>=46+i*20&&cp.y<46+i*20+18){travel(i);return}
-  }
-  for(const r of menuRows()){
-    if(cp.x>=228&&cp.x<=466&&cp.y>=r.y&&cp.y<r.y+22){menuAct(r.id);return}
-  }
+  const row=Math.floor((cp.y-MENU.my)/MENU.mh);
+  if(cp.x>=MENU.mx&&cp.x<=MENU.mx+MENU.mw&&row>=0&&row<ZONES.length){travel(row);return}
+  if(cp.x<MENU.ox||cp.x>MENU.ox+MENU.ow)return;
+  const rows=menuRows(),i=Math.floor((cp.y-MENU.oy+MENU.og/2)/MENU.og);
+  if(i>=0&&i<rows.length)menuAct(rows[i].id);
 }
 function menuAct(id){
   if(id==='resume'){paused=0;snd('zone')}
-  else if(id==='sound'){K.mute=K.mute?0:1;ambSet();save();snd('pick')}
-  else if(id==='flash'){K.fx=K.fx===1?2:1;save();snd('pick')}
-  else if(id==='text'){K.text=K.text===2?1:2;uiScale=K.text===2?1.28:1;save();snd('pick')}
+  else if(id==='sound'){K.mute=K.mute?0:1;ambGain();save();snd('pick')}
+  else if(id==='fx'){K.fx=K.fx===1?2:1;save();snd('pick')}
+  else if(id==='text'){K.text=K.text===2?1:2;setText();save();snd('pick')}
   else if(id==='vigil'){K.story=K.story?0:1;syncK();save();snd('pick')}
   else if(id==='abandon')abandon();
 }
@@ -1241,27 +1226,24 @@ function travel(zi){
 }
 function abandon(){
   try{localStorage.removeItem(SAVE)}catch(e){}
-  const ends=K.endings.slice(),st={mute:K.mute,fx:K.fx,story:K.story,text:K.text};
-  Object.assign(K,{cp:0,hp:100,maxhp:100,dmg:25,flask:3,maxflask:3,sigils:[0,0,0,0,0],hammer:0,warden:0,bossDead:0,midDead:0,relic:0,kills:0,endings:ends,mute:st.mute,fx:st.fx,story:st.story,text:st.text});
   saved=false;paused=0;mode='title';p=null;dlg=null;ambBoss(0);
-  buildWorld();
+  resetRun();buildWorld();
 }
 function pauseCard(){
   R('rgba(9,8,16,.95)',0,0,W,H);
   x.textAlign='center';F(18);x.fillStyle=GOLD;x.fillText('PAUSED',W/2,26);
-  x.textAlign='left';F(10);x.fillStyle=DIM;x.fillText('THE ROAD',14,38);
-  const short=['ASHEN WOOD','HOLLOW SAINTS','CATHEDRAL BELOW','BROKEN SPIRE','THE LAST BELL'];
-  for(let i=0;i<5;i++){
-    const y=46+i*20,sh=shrines.find(s=>s.zi===i),lit=sh&&sh.n<=K.cp;
-    R(lit?'rgba(214,168,79,.14)':'rgba(32,30,48,.7)',14,y,192,18);
-    if(lit)R(GOLD,14,y,2,18);
-    F(9);x.fillStyle=i===zone?INK:DIM;x.fillText(short[i],22,y+12);
+  x.textAlign='left';F(10);x.fillStyle=DIM;x.fillText('THE ROAD',MENU.mx,MENU.my-8);
+  for(let i=0;i<ZONES.length;i++){
+    const y=MENU.my+i*MENU.mh,sh=shrines.find(s=>s.zi===i),lit=sh&&sh.n<=K.cp;
+    R(lit?'rgba(214,168,79,.14)':'rgba(32,30,48,.7)',MENU.mx,y,MENU.mw,MENU.mh-2);
+    if(lit)R(GOLD,MENU.mx,y,2,MENU.mh-2);
+    F(9);x.fillStyle=i===zone?INK:DIM;x.fillText(SHORT[i],MENU.mx+8,y+12);
     R(K.sigils[i]?'rgba(214,168,79,.9)':'rgba(70,66,90,.8)',164,y+6,7,7);
     R(lit?'rgba(214,168,79,.95)':(sh?'rgba(70,66,90,.8)':'rgba(40,38,56,.8)'),182,y+6,7,7);
   }
   for(const r of menuRows()){
-    R(r.id==='abandon'?'rgba(74,30,38,.75)':'rgba(42,38,60,.85)',228,r.y,238,22);
-    F(11);x.fillStyle=r.id==='abandon'?'#d9a08f':INK;x.fillText(r.label,240,r.y+15);
+    R(r.id==='abandon'?'rgba(74,30,38,.75)':'rgba(42,38,60,.85)',MENU.ox,r.y,MENU.ow,MENU.oh);
+    F(11);x.fillStyle=r.id==='abandon'?'#d9a08f':INK;x.fillText(r.label,MENU.ox+12,r.y+15);
   }
   F(9);x.fillStyle=DIM;x.textAlign='center';
   x.fillText('tap a lit shrine to travel   ·   changes save at once',W/2,H-9);
