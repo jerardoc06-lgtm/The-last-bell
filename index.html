@@ -62,7 +62,7 @@ h1,p{display:none}
 <p>Five regions, one silent bell. Fight or slip past the dead, gather the five embers, and decide what the bell becomes. Turn your phone sideways for a bigger view.</p>
 </div>
 <script>
-const x=document.getElementById('c').getContext('2d');
+let x=document.getElementById('c').getContext('2d');
 const W=480,H=270,SAVE='lastbell.v2',SAVE_V=3;
 const R=(c,a,b,w,h)=>{x.fillStyle=c;x.fillRect(Math.round(a),Math.round(b),Math.round(w),Math.round(h))};
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -86,6 +86,38 @@ let p=null,cam=0,t=0,mode='title',msg='',msgT=0,bannerTxt='',bannerT=0,zone=0,dl
 let hitstop=0,stamFlash=0,paused=0;
 /* the region handover: the outgoing sky is dissolved under the incoming one */
 let zoneFade=1,zoneFrom=0,zoneFadeDir=1,moonAlpha=1;
+/* the outgoing region is painted once into this buffer, then covered by the next */
+let fadeBake=1,fadeCv=null,fadeCtx=null;
+let mistG=null;
+function mistGrad(){
+  if(!mistG){
+    mistG=x.createLinearGradient(0,0,320,0);
+    mistG.addColorStop(0,'rgba(216,206,238,0)');
+    mistG.addColorStop(.5,'rgba(216,206,238,1)');
+    mistG.addColorStop(1,'rgba(216,206,238,0)');
+  }
+  return mistG;
+}
+function bakeFade(){
+  if(!fadeCv){
+    fadeCv=document.createElement('canvas');
+    fadeCv.width=W;fadeCv.height=H;
+    fadeCtx=fadeCv.getContext('2d');
+  }
+  const back=x;
+  x=fadeCtx;
+  x.setTransform(1,0,0,1,0,0);
+  x.globalAlpha=1;
+  moonAlpha=0;
+  scene(zoneFrom);
+  moonAlpha=1;
+  x.translate(-Math.round(cam),0);
+  props(zoneFrom);
+  x.setTransform(1,0,0,1,0,0);
+  x.globalAlpha=1;
+  x=back;
+  fadeBake=0;
+}
 let uiScale=1,confirmAt=0;
 const bolts=[],hazards=[];
 const keys={l:0,r:0,j:0,a:0,d:0,h:0,e:0};
@@ -313,7 +345,7 @@ function spawn(px,py){
   p={x:px,y:py,w:12,h:28,vx:0,vy:0,face:1,ground:false,atk:0,roll:0,inv:0,rest:0,st:100,heal:0,hitSet:new Set(),swingN:0,heavy:0,combo:0,comboT:0,atkDmg:25};
   cam=clamp(px-W/2,0,WORLD-W);
   zone=zoneOf(px+6);
-  zoneFade=1;
+  zoneFade=1;fadeBake=1;
   paused=0;hitstop=0;
 }
 /* the story vigil and the relic both widen what the knight can take */
@@ -639,7 +671,7 @@ function step(d){
   const zi=zoneOf(p.x+6);
   runT+=d;
   /* a region's split is the moment you leave it */
-  if(zi!==zone){splits[zone]=runT;zoneFrom=zone;zoneFade=0;zoneFadeDir=p.vx>=0?1:-1;zone=zi;ambZone();bannerTxt=ZONES[zi].name;bannerT=2.6;snd('zone')}
+  if(zi!==zone){splits[zone]=runT;zoneFrom=zone;zoneFade=0;fadeBake=1;zoneFadeDir=p.vx>=0?1:-1;zone=zi;ambZone();bannerTxt=ZONES[zi].name;bannerT=2.6;snd('zone')}
 
   want.a-=d;want.d-=d;
   p.atk-=d;p.roll-=d;p.inv-=d;p.rest-=d;p.heal-=d;
@@ -2684,7 +2716,7 @@ function travel(zi){
   if(!sh||sh.n>K.cp)return;
   const from=zone;
   buildWorld();spawn(sh.x+10,202);
-  zoneFrom=from;zoneFade=zoneFrom===zone?1:0;
+  zoneFrom=from;zoneFade=zoneFrom===zone?1:0;fadeBake=1;
   K.hp=K.maxhp;K.flask=K.maxflask;
   paused=0;mode='play';
   bannerTxt=ZONES[zi].name;bannerT=2.4;
@@ -2792,16 +2824,23 @@ function draw(){
   if(shake>0.5&&K.fx>1)x.translate((Math.random()-.5)*shake*.5,(Math.random()-.5)*shake*.5);
   /* the outgoing region stays behind while the next one fades in over it */
   if(zoneFade<1){
-    const k=zoneFade*zoneFade*(3-2*zoneFade);
-    moonAlpha=1-k;
-    scene(zoneFrom);
-    moonAlpha=1;
-    x.globalAlpha=k;
     scene(zone);
+    if(fadeBake)bakeFade();
+    const k=zoneFade*zoneFade*(3-2*zoneFade);
+    x.globalAlpha=1-k;
+    x.drawImage(fadeCv,0,0);
     x.globalAlpha=1;
+    /* the old moon is left out of the bake so it can set ahead of its sky,
+       which keeps the two regions' moons from reading as two moons */
+    const om=MOON[zoneFrom];
+    if(om){
+      const f=Math.max(0,1-k*1.7);
+      moonAlpha=f*f;
+      moon(om[0]-(cam-ZSTART[zoneFrom])*.05,om[1],om[2]);
+      moonAlpha=1;
+    }
   }else scene(zone);
   x.translate(-Math.round(cam),0);
-  if(zoneFade<1){x.globalAlpha=1-zoneFade*.85;props(zoneFrom);x.globalAlpha=1}
   props(zone);
   worldSolids();
   drawCracks();
@@ -2820,16 +2859,21 @@ function draw(){
   x.restore();
   if(zoneFade<1){
     const k=zoneFade,pulse=Math.sin(Math.PI*k);
-    for(let i=0;i<4;i++){
-      const gx=zoneFadeDir>0?(W*(1-k)*1.15+i*40-240):(W-W*(1-k)*1.15-i*40-60);
-      const g=x.createLinearGradient(gx,0,gx+320,0);
-      g.addColorStop(0,'rgba(216,206,238,0)');
-      g.addColorStop(.5,'rgba(216,206,238,'+(.12*pulse)+')');
-      g.addColorStop(1,'rgba(216,206,238,0)');
-      x.fillStyle=g;x.fillRect(0,0,W,H);
+    if(pulse>.02){
+      const base=zoneFadeDir>0?(W*(1-k)*1.15-240):(W-W*(1-k)*1.15-100);
+      const mg=mistGrad();
+      x.globalAlpha=.1*pulse;
+      for(let i=0;i<2;i++){
+        x.save();
+        x.translate(base+i*160,0);
+        x.fillStyle=mg;
+        x.fillRect(-10,0,340,H);
+        x.restore();
+      }
+      x.globalAlpha=1;
+      x.fillStyle='rgba(206,196,232,'+(.1*pulse)+')';
+      x.fillRect(0,0,W,H);
     }
-    x.fillStyle='rgba(206,196,232,'+(.14*pulse)+')';
-    x.fillRect(0,0,W,H);
   }
   fog();
   if(fxOn())foreground();
