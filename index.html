@@ -1,30 +1,37 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>The Last Bell</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Layout: 16:9 pixel stage, thumb controls below (portrait) or beside the bottom edge (landscape) */
-:root{--bg:#0e0c1a;--panel:#1d1a2e;--ink:#d9dde8;--dim:#8b93a6;--gold:#d6a84f;--btn:clamp(50px,15.5vw,62px);color-scheme:dark}
+:root{--bg:#0e0c1a;--panel:#1d1a2e;--ink:#d9dde8;--dim:#8b93a6;--gold:#d6a84f;/* 5 buttons across (2 move + 3 action columns) share the width, so the pad always fits */--btn:clamp(46px,calc((100vw - 45px)/5),70px);color-scheme:dark}
 html,body{height:100%}
-body{background:var(--bg);color:var(--ink);font-family:Georgia,serif;overscroll-behavior:none;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-#app{height:100%;height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;padding-block:10px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px))}
+html{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--ink);font-family:Georgia,serif;overscroll-behavior:none;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
+#app{height:100%;height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;padding-block:10px;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
 h1{margin:0;color:var(--gold);font-size:20px;letter-spacing:.14em;text-transform:uppercase;text-align:center}
 /* the stage keeps the 16:9 pixel canvas as large as both width and height allow */
 #stage{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center}
-canvas{display:block;max-width:100%;max-height:100%;width:auto;height:auto;aspect-ratio:16/9;image-rendering:pixelated;border:1px solid var(--panel)}
-#pad{flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;gap:10px;touch-action:none}
-.g{display:flex;gap:8px;align-items:center}
-.act{display:grid;grid-template-columns:repeat(3,var(--btn));grid-auto-rows:var(--btn);gap:8px}
-button{width:var(--btn);height:var(--btn);padding:0;border-radius:50%;border:2px solid var(--dim);background:var(--panel);color:var(--ink);font:bold 12px Georgia,serif;touch-action:none}
+canvas{display:block;max-width:100%;max-height:100%;width:auto;height:auto;aspect-ratio:16/9;image-rendering:pixelated;border:1px solid var(--panel);touch-action:none}
+#pad{flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;gap:8px;touch-action:none}
+.g{display:flex;gap:7px;align-items:center}
+/* portrait: Jump / Heal / Use on top, Dodge / Attack (wide, near the thumb) below */
+.act{display:grid;grid-template-columns:repeat(3,var(--btn));grid-auto-rows:var(--btn);gap:7px}
+button{width:var(--btn);height:var(--btn);padding:0;border-radius:50%;border:2px solid var(--dim);background:var(--panel);color:var(--ink);font:bold 13px Georgia,serif;touch-action:none;-webkit-tap-highlight-color:transparent}
 button.on{border-color:var(--gold);color:var(--gold);background:#272238}
+#a{grid-column:2/4;width:auto;font-size:14px}
 p{margin:0;text-align:center;color:var(--dim);font-size:13px}
 @media (max-width:640px){h1{display:none}}
 /* landscape: one row of controls under the canvas, never on top of it */
 @media (orientation:landscape) and (max-height:600px){
-:root{--btn:clamp(44px,11.8vh,50px)}
+:root{--btn:clamp(48px,15vh,66px)}
 h1,p{display:none}
 #app{gap:8px;padding-block:6px}
 button{font-size:11px}
-.act{grid-template-columns:repeat(5,var(--btn));grid-auto-rows:var(--btn)}}
+.act{grid-template-columns:repeat(5,var(--btn));grid-template-rows:var(--btn);grid-auto-rows:auto}
+#a{grid-column:auto;width:var(--btn);font-size:12px}
+/* rarest actions farthest from the resting right thumb: Use, Heal, Dodge, Jump, Attack */
+#e{order:0}#h{order:1}#d{order:2}#j{order:3}#a{order:4}}
 </style>
 <div id="app">
 <h1>The Last Bell</h1>
@@ -32,8 +39,8 @@ button{font-size:11px}
 <div id="pad">
 <div class="g"><button id="l" aria-label="Move left">◀</button><button id="r" aria-label="Move right">▶</button></div>
 <div class="g act">
-<button id="j" aria-label="Jump">Jump</button><button id="a" aria-label="Attack">Attack</button><button id="d" aria-label="Dodge">Dodge</button>
-<button id="h" aria-label="Heal">Heal</button><button id="e" aria-label="Use">Use</button>
+<button id="j" aria-label="Jump">Jump</button><button id="h" aria-label="Heal">Heal</button><button id="e" aria-label="Use">Use</button>
+<button id="d" aria-label="Dodge">Dodge</button><button id="a" aria-label="Attack">Attack</button>
 </div>
 </div>
 <p>Five regions, one silent bell. Fight or slip past the dead, gather the five embers, and decide what the bell becomes. Turn your phone sideways for a bigger view.</p>
@@ -496,6 +503,13 @@ addEventListener('pointerdown',e=>{
 addEventListener('pointermove',e=>{if(fingers.has(e.pointerId)){fingers.set(e.pointerId,at(e));sync()}});
 for(const n of ['pointerup','pointercancel'])addEventListener(n,e=>{fingers.delete(e.pointerId);sync()});
 addEventListener('contextmenu',e=>e.preventDefault());
+/* iPhone: block page zoom, text selection and the long-press callout around the controls */
+addEventListener('touchstart',e=>{const t=e.target,inPad=!!(t&&t.closest&&t.closest('#pad'));if(e.touches&&(e.touches.length>1||(inPad&&!t.closest('button'))))e.preventDefault()},{passive:false,capture:true});
+addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false,capture:true});
+for(const n of ['gesturestart','gesturechange','gestureend'])addEventListener(n,e=>e.preventDefault(),{passive:false});
+addEventListener('selectstart',e=>e.preventDefault());
+addEventListener('dblclick',e=>e.preventDefault(),{capture:true});
+addEventListener('touchcancel',()=>{fingers.clear();sync()});
 const KEYMAP={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'j',' ':'j',x:'a',c:'d',h:'h',e:'e'};
 addEventListener('keydown',e=>{const k=KEYMAP[e.key];if(k){e.preventDefault();press(k,1)}});
 addEventListener('keyup',e=>{const k=KEYMAP[e.key];if(k)press(k,0)});
