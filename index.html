@@ -84,6 +84,8 @@ const STARS=Array.from({length:46},(_,i)=>[(i*i*37+i*97)%W,(i*i*13+i*29)%124,0.1
 let solids=[],foes=[],npcs=[],items=[],shrines=[],gate=[0,0,0,0],bell={x:0,y:230},boss=null;
 let p=null,cam=0,t=0,mode='title',msg='',msgT=0,bannerTxt='',bannerT=0,zone=0,dlg=null,ending=0,dead=0,flash=0,shake=0,buffer=0,coyote=0,saved=false,prompt='';
 let hitstop=0,stamFlash=0,paused=0;
+/* the region handover: the outgoing sky is dissolved under the incoming one */
+let zoneFade=1,zoneFrom=0,zoneFadeDir=1,moonAlpha=1;
 let uiScale=1,confirmAt=0;
 const bolts=[],hazards=[];
 const keys={l:0,r:0,j:0,a:0,d:0,h:0,e:0};
@@ -311,6 +313,7 @@ function spawn(px,py){
   p={x:px,y:py,w:12,h:28,vx:0,vy:0,face:1,ground:false,atk:0,roll:0,inv:0,rest:0,st:100,heal:0,hitSet:new Set(),swingN:0,heavy:0,combo:0,comboT:0,atkDmg:25};
   cam=clamp(px-W/2,0,WORLD-W);
   zone=zoneOf(px+6);
+  zoneFade=1;
   paused=0;hitstop=0;
 }
 /* the story vigil and the relic both widen what the knight can take */
@@ -624,7 +627,7 @@ function foeStep(e,d){
 }
 
 function step(d){
-  t+=d;msgT-=d;bannerT-=d;flash=Math.max(0,flash-d*2);shake=Math.max(0,shake-d*40);stamFlash=Math.max(0,stamFlash-d*2);
+  t+=d;msgT-=d;bannerT-=d;if(zoneFade<1)zoneFade=Math.min(1,zoneFade+d/1.15);flash=Math.max(0,flash-d*2);shake=Math.max(0,shake-d*40);stamFlash=Math.max(0,stamFlash-d*2);
   stepParts(d);
   if(dlg){dlg.chars+=d*70;return}
   if(hitstop>0){hitstop-=d;return}
@@ -636,7 +639,7 @@ function step(d){
   const zi=zoneOf(p.x+6);
   runT+=d;
   /* a region's split is the moment you leave it */
-  if(zi!==zone){splits[zone]=runT;zone=zi;ambZone();bannerTxt=ZONES[zi].name;bannerT=2.6;snd('zone')}
+  if(zi!==zone){splits[zone]=runT;zoneFrom=zone;zoneFade=0;zoneFadeDir=p.vx>=0?1:-1;zone=zi;ambZone();bannerTxt=ZONES[zi].name;bannerT=2.6;snd('zone')}
 
   want.a-=d;want.d-=d;
   p.atk-=d;p.roll-=d;p.inv-=d;p.rest-=d;p.heal-=d;
@@ -1053,6 +1056,8 @@ function stars(){
   x.fillStyle='rgba(190,180,240,.045)';x.fillRect(0,62,W,20);
 }
 function moon(cx,cy,r){
+  x.save();
+  x.globalAlpha=moonAlpha;
   glow(cx,cy,r*4.2,'rgba(244,232,206,.26)','rgba(210,190,236,0)');
   x.fillStyle='#e8ddbd';x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fill();
   /* a few small craters, never a stain */
@@ -1069,6 +1074,7 @@ function moon(cx,cy,r){
   x.save();x.beginPath();x.arc(cx,cy,r,0,7);x.clip();
   x.fillStyle='rgba(158,144,190,.14)';
   x.beginPath();x.arc(cx+r*.78,cy+r*.12,r*.98,0,7);x.fill();
+  x.restore();
   x.restore();
 }
 function clouds(zi){
@@ -2676,7 +2682,9 @@ function menuAct(id){
 function travel(zi){
   const sh=shrines.find(s=>s.zi===zi);
   if(!sh||sh.n>K.cp)return;
+  const from=zone;
   buildWorld();spawn(sh.x+10,202);
+  zoneFrom=from;zoneFade=zoneFrom===zone?1:0;
   K.hp=K.maxhp;K.flask=K.maxflask;
   paused=0;mode='play';
   bannerTxt=ZONES[zi].name;bannerT=2.4;
@@ -2782,8 +2790,18 @@ function bellSilhouette(){
 function draw(){
   x.save();
   if(shake>0.5&&K.fx>1)x.translate((Math.random()-.5)*shake*.5,(Math.random()-.5)*shake*.5);
-  scene(zone);
+  /* the outgoing region stays behind while the next one fades in over it */
+  if(zoneFade<1){
+    const k=zoneFade*zoneFade*(3-2*zoneFade);
+    moonAlpha=1-k;
+    scene(zoneFrom);
+    moonAlpha=1;
+    x.globalAlpha=k;
+    scene(zone);
+    x.globalAlpha=1;
+  }else scene(zone);
   x.translate(-Math.round(cam),0);
+  if(zoneFade<1){x.globalAlpha=1-zoneFade*.85;props(zoneFrom);x.globalAlpha=1}
   props(zone);
   worldSolids();
   drawCracks();
@@ -2800,6 +2818,19 @@ function draw(){
   if(mode!=='dead')drawPlayer();
   drawParts();
   x.restore();
+  if(zoneFade<1){
+    const k=zoneFade,pulse=Math.sin(Math.PI*k);
+    for(let i=0;i<4;i++){
+      const gx=zoneFadeDir>0?(W*(1-k)*1.15+i*40-240):(W-W*(1-k)*1.15-i*40-60);
+      const g=x.createLinearGradient(gx,0,gx+320,0);
+      g.addColorStop(0,'rgba(216,206,238,0)');
+      g.addColorStop(.5,'rgba(216,206,238,'+(.12*pulse)+')');
+      g.addColorStop(1,'rgba(216,206,238,0)');
+      x.fillStyle=g;x.fillRect(0,0,W,H);
+    }
+    x.fillStyle='rgba(206,196,232,'+(.14*pulse)+')';
+    x.fillRect(0,0,W,H);
+  }
   fog();
   if(fxOn())foreground();
   const abyss=x.createLinearGradient(0,236,0,H);
