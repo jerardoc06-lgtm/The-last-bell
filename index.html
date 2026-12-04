@@ -896,23 +896,30 @@ function moon(cx,cy,r){
   glow(cx,cy,r*3.4,'rgba(240,230,204,.20)','rgba(210,190,236,0)');
   x.fillStyle='#e8ddbd';x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fill();
   /* a few small craters, never a stain */
-  x.fillStyle='rgba(206,190,158,.3)';
+  x.fillStyle='rgba(202,184,148,.35)';
   x.beginPath();x.arc(cx-r*.34,cy-r*.2,r*.17,0,7);x.fill();
   x.beginPath();x.arc(cx+r*.28,cy+r*.24,r*.14,0,7);x.fill();
   x.beginPath();x.arc(cx+r*.08,cy-r*.4,r*.1,0,7);x.fill();
-  x.fillStyle='rgba(255,252,240,.35)';
+  x.fillStyle='rgba(255,252,240,.4)';
   x.beginPath();x.arc(cx-r*.3,cy-r*.34,r*.22,0,7);x.fill();
+  /* the far limb falls away into the night */
+  x.save();x.beginPath();x.arc(cx,cy,r,0,7);x.clip();
+  x.fillStyle='rgba(158,144,190,.14)';
+  x.beginPath();x.arc(cx+r*.78,cy+r*.12,r*.98,0,7);x.fill();
+  x.restore();
 }
 function clouds(zi){
   for(let i=0;i<5;i++){
     const cw=80+(i%3)*54;
     const cx=mod(i*181+t*(1.6+i%2)-cam*.06,W+280)-140;
     const cy=26+(i*19)%58;
-    x.fillStyle=zi===2?'rgba(30,24,50,.7)':'rgba(56,42,84,.45)';
-    x.beginPath();x.ellipse(cx,cy,cw*.5,9+(i%3)*3,0,0,7);x.fill();
-    x.beginPath();x.ellipse(cx+cw*.26,cy+4,cw*.26,7,0,0,7);x.fill();
-    x.fillStyle='rgba(150,128,196,.1)';
-    x.beginPath();x.ellipse(cx-cw*.12,cy-4,cw*.3,5,0,0,7);x.fill();
+    /* thin, very soft wisps: never a pancake across the sky */
+    x.fillStyle=zi===2?'rgba(30,24,50,.55)':'rgba(96,80,138,.13)';
+    x.beginPath();x.ellipse(cx,cy,cw*.5,6+(i%3)*2,0,0,7);x.fill();
+    x.beginPath();x.ellipse(cx+cw*.26,cy+3,cw*.24,4.5,0,0,7);x.fill();
+    x.beginPath();x.ellipse(cx-cw*.32,cy+2,cw*.2,3.5,0,0,7);x.fill();
+    x.fillStyle='rgba(190,172,232,.06)';
+    x.beginPath();x.ellipse(cx-cw*.1,cy-4,cw*.34,2.5,0,0,7);x.fill();
   }
 }
 /* jagged mountain ridge, deterministic and paginated by the camera */
@@ -1609,9 +1616,9 @@ function questCard(){
 }
 function pauseGlyph(){
   const px=W-30,py=6;
-  R('rgba(12,9,24,.88)',px,py,24,24);
-  x.strokeStyle='#3d3356';x.lineWidth=1;x.strokeRect(px+.5,py+.5,23,23);
-  x.strokeStyle='rgba(224,178,94,.32)';x.strokeRect(px+2.5,py+2.5,19,19);
+  R('rgba(26,19,48,.92)',px,py,24,24);
+  x.strokeStyle='#5a4a78';x.lineWidth=1;x.strokeRect(px+.5,py+.5,23,23);
+  x.strokeStyle='rgba(224,178,94,.5)';x.strokeRect(px+2.5,py+2.5,19,19);
   R(GOLD,px+8,py+7,3,10);R(GOLD,px+13,py+7,3,10);
 }
 function embersHud(){
@@ -1754,6 +1761,10 @@ function title(){
   const ov=x.createLinearGradient(0,0,0,H);
   ov.addColorStop(0,'rgba(9,7,18,.7)');ov.addColorStop(.45,'rgba(9,7,18,.6)');ov.addColorStop(1,'rgba(9,7,18,.88)');
   x.fillStyle=ov;x.fillRect(0,0,W,H);
+  /* a soft pocket of night behind the words, so no roof shows through them */
+  const tv=x.createRadialGradient(W/2,128,24,W/2,128,W*.44);
+  tv.addColorStop(0,'rgba(9,7,18,.55)');tv.addColorStop(.6,'rgba(9,7,18,.25)');tv.addColorStop(1,'rgba(9,7,18,0)');
+  x.fillStyle=tv;x.fillRect(0,50,W,H-100);
   bellSilhouette();
   titleScene();
   x.textAlign='center';
