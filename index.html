@@ -770,14 +770,21 @@ function sync(){
   const held=new Set(fingers.values());
   for(const k in keys)if(!!keys[k]!==held.has(k))press(k,held.has(k));
 }
-function at(e){
-  const el=document.elementFromPoint(e.clientX,e.clientY);
+function controlAt(x,y){
+  const el=document.elementFromPoint(x,y);
   return el&&el.id in keys?el.id:null;
 }
-function canvasPoint(e){
-  const c=document.getElementById('c'),r=c.getBoundingClientRect();
-  return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H};
+function at(e){return controlAt(e.clientX,e.clientY)}
+/* one place that lets a finger go, whichever event brought the news */
+function hold(id,k){
+  if(k)fingers.set(id,k);else fingers.delete(id);
+  sync();
 }
+function canvasXY(x,y){
+  const c=document.getElementById('c'),r=c.getBoundingClientRect();
+  return{x:(x-r.left)/r.width*W,y:(y-r.top)/r.height*H};
+}
+function canvasPoint(e){return canvasXY(e.clientX,e.clientY)}
 function canvasTap(cp){
   if(diag){diag=0;return}
   if(mode==='title'){
@@ -794,29 +801,72 @@ function canvasTap(cp){
   if(paused){menuTap(cp);return}
   if(mode==='play'&&!dlg&&cp.x>W-34&&cp.x<W-4&&cp.y>4&&cp.y<32){paused=1;snd('zone')}
 }
-addEventListener('pointerdown',e=>{
+function boot(){
   touches++;
   if(!ac){try{const A=window.AudioContext||window.webkitAudioContext;if(A)ac=new A()}catch(err){}}
   audio();
+}
+/* A held control on iOS can swallow the pointerup that would let it go, so a finger
+   rides on the touch events, which always end; pointer events only serve a mouse or a pen. */
+addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch')return;
+  boot();
   const k=at(e);
-  if(k){e.preventDefault();if(e.target.releasePointerCapture)e.target.releasePointerCapture(e.pointerId);fingers.set(e.pointerId,k);sync()}
+  if(k){e.preventDefault();hold('p'+e.pointerId,k)}
   else if(e.target&&e.target.id==='c')canvasTap(canvasPoint(e));
 });
-addEventListener('pointermove',e=>{if(fingers.has(e.pointerId)){fingers.set(e.pointerId,at(e));sync()}});
-for(const n of ['pointerup','pointercancel'])addEventListener(n,e=>{fingers.delete(e.pointerId);sync()});
+addEventListener('pointermove',e=>{
+  if(e.pointerType==='touch')return;
+  if(fingers.has('p'+e.pointerId))hold('p'+e.pointerId,controlAt(e.clientX,e.clientY));
+});
+for(const n of ['pointerup','pointercancel','lostpointercapture'])
+  addEventListener(n,e=>{if(e.pointerType!=='touch')hold('p'+e.pointerId,null)});
 document.addEventListener('visibilitychange',()=>{
   if(!document.hidden)return;
+  /* a finger the browser forgot while hiding must not stay pressed */
+  fingers.clear();tapStart.clear();sync();
   /* iOS freezes the tab without warning: keep the vigil instead of losing it */
   if(mode==='play'){paused=1;save()}
 });
 addEventListener('contextmenu',e=>e.preventDefault());
 /* iPhone: block page zoom, text selection and the long-press callout around the controls */
-addEventListener('touchstart',e=>{const t=e.target,inPad=!!(t&&t.closest&&t.closest('#pad'));if(e.touches&&(e.touches.length>1||(inPad&&!t.closest('button'))))e.preventDefault()},{passive:false,capture:true});
-addEventListener('touchmove',e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false,capture:true});
+const tapStart=new Map();
+addEventListener('touchstart',e=>{
+  const t=e.target,inPad=!!(t&&t.closest&&t.closest('#pad'));
+  if(e.touches&&(e.touches.length>1||(inPad&&!t.closest('button'))))e.preventDefault();
+  boot();
+  for(const c of e.changedTouches){
+    const id='t'+c.identifier,k=controlAt(c.clientX,c.clientY);
+    hold(id,k);
+    tapStart.set(id,k?null:{x:c.clientX,y:c.clientY});
+  }
+},{passive:false,capture:true});
+addEventListener('touchmove',e=>{
+  if(e.touches&&e.touches.length>1)e.preventDefault();
+  for(const c of e.changedTouches){
+    const id='t'+c.identifier;
+    if(fingers.has(id))hold(id,controlAt(c.clientX,c.clientY));
+  }
+},{passive:false,capture:true});
+/* every finger ends, even when the pointer events did not say so */
+addEventListener('touchend',e=>{
+  for(const c of e.changedTouches){
+    const id='t'+c.identifier,s=tapStart.get(id);
+    tapStart.delete(id);
+    hold(id,null);
+    if(!s||c.clientX==null)continue;
+    if((c.clientX-s.x)**2+(c.clientY-s.y)**2>196)continue;
+    const el=document.elementFromPoint(c.clientX,c.clientY);
+    if(el&&el.id==='c')canvasTap(canvasXY(c.clientX,c.clientY));
+  }
+},{passive:true,capture:true});
+addEventListener('touchcancel',e=>{
+  for(const c of e.changedTouches){const id='t'+c.identifier;tapStart.delete(id);hold(id,null)}
+},{passive:true,capture:true});
 for(const n of ['gesturestart','gesturechange','gestureend'])addEventListener(n,e=>e.preventDefault(),{passive:false});
 addEventListener('selectstart',e=>e.preventDefault());
 addEventListener('dblclick',e=>e.preventDefault(),{capture:true});
-addEventListener('touchcancel',()=>{fingers.clear();sync()});
+
 /* if Safari still starts a selection or a long-press bubble, drop it immediately */
 function clearSel(){const s=document.getSelection&&document.getSelection();if(s&&s.rangeCount)s.removeAllRanges()}
 document.addEventListener('selectionchange',clearSel);
