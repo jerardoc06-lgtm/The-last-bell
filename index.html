@@ -1,4 +1,4 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no"><style>:root{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#0e0c1a;color:#d9dde8}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>The Last Bell</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -15,12 +15,13 @@ html,body{height:100%}
 html{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 body{background:var(--bg);color:var(--ink);font-family:Georgia,serif;overscroll-behavior:none;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
-#app{height:100%;height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;padding-block:10px;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
+#app{height:100%;height:100dvh;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;padding-top:max(10px,env(safe-area-inset-top,0px));padding-bottom:max(10px,env(safe-area-inset-bottom,0px));padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
 h1{margin:0;color:var(--gold);font-size:20px;letter-spacing:.14em;text-transform:uppercase;text-align:center}
 /* the stage keeps the 16:9 pixel canvas as large as both width and height allow */
 #stage{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center}
 canvas{display:block;max-width:100%;max-height:100%;width:auto;height:auto;aspect-ratio:16/9;image-rendering:pixelated;border:1px solid var(--panel);touch-action:none}
 #pad{flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;gap:8px;touch-action:none}
+body.lh #pad{flex-direction:row-reverse}
 .g{display:flex;gap:7px;align-items:center}
 /* portrait: Jump / Heal / Use on top, Dodge / Attack (wide, near the thumb) below */
 .act{display:grid;grid-template-columns:repeat(3,var(--btn));grid-auto-rows:var(--btn);gap:7px}
@@ -58,7 +59,7 @@ button{font-size:11px}
 </div>
 <script>
 const x=document.getElementById('c').getContext('2d');
-const W=480,H=270,SAVE='lastbell.v2';
+const W=480,H=270,SAVE='lastbell.v2',SAVE_V=3;
 const R=(c,a,b,w,h)=>{x.fillStyle=c;x.fillRect(Math.round(a),Math.round(b),Math.round(w),Math.round(h))};
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const GOLD='#d6a84f',INK='#d9dde8',DIM='#8b93a6',RED='#c0392b',GRN='#5fa66a';
@@ -83,13 +84,17 @@ let uiScale=1,confirmAt=0;
 const bolts=[],hazards=[];
 const keys={l:0,r:0,j:0,a:0,d:0,h:0,e:0};
 const want={a:0,d:0};
-const K={cp:0,hp:100,maxhp:100,dmg:25,flask:3,maxflask:3,sigils:[0,0,0,0,0],hammer:0,warden:0,bossDead:0,kills:0,endings:[],relic:0,mute:0,fx:2,story:0,text:1};
+const K={cp:0,hp:100,maxhp:100,dmg:25,flask:3,maxflask:3,sigils:[0,0,0,0,0],hammer:0,warden:0,bossDead:0,kills:0,endings:[],relic:0,mute:0,fx:2,story:0,text:1,
+  hand:0,graves:[],candleDead:0,hint:0,lastEnd:0,best:{}};
+/* run clock, frame health, and the diagnostics overlay */
+let runT=0,splits=[],diag=0,diagTaps=0,diagAt=0,fpsAvg=0,slowT=0,autoFx=0,lastErr='',touches=0,crashShown=0;
 
 const NAMES={refugee:'REFUGEE',warden:'THE WARDEN',candle:'CANDLEWIFE',pilgrim:'BLIND PILGRIM'};
+/* h is the hint shown while an ending is still locked; s2 is the fifth-ember road */
 const ENDINGS={
-1:{t:'THE BELL TOLLS ONCE MORE',s:'You ring it with empty hands. The dead rise, quiet and grateful,\nand the world breathes in a key it does not remember.'},
-2:{t:'SILENCE',s:'You break the bell. Nothing answers. The dark keeps the last\nword, and the five regions learn to live without a voice.'},
-3:{t:'THE LAST BELL SINGS',s:'Five embers in your hands. The bell does not toll. It sings,\nand everything buried remembers its name.'}};
+1:{t:'THE BELL TOLLS ONCE MORE',s:'You ring it with empty hands. The dead rise, quiet and grateful,\nand the world breathes in a key it does not remember.',h:'ring it with empty hands, the way it was found'},
+2:{t:'SILENCE',s:'You break the bell. Nothing answers. The dark keeps the last\nword, and the five regions learn to live without a voice.',h:'break the bell instead of ringing it'},
+3:{t:'THE LAST BELL SINGS',s:'Five embers in your hands. The bell does not toll. It sings,\nand everything buried remembers its name.',s2:'Five embers, and one of them was hers. The bell sings anyway,\nand no one is left to say what that one cost.',h:'gather all five embers before you touch it'}};
 
 /* ----------------------------------------------------------------- audio */
 let ac=null;
@@ -102,6 +107,9 @@ function snd(kind){
     const bank={jump:[[440,.08,'square',.03,0]],swing:[[260,.09,'sawtooth',.025,0]],hit:[[150,.1,'square',.04,0]],
       hurt:[[90,.2,'triangle',.06,0]],pick:[[880,.1,'sine',.05,0],[1320,.14,'sine',.04,.06]],
       bell:[[110,2.6,'sine',.07,0],[165,2.2,'sine',.03,.02]],die:[[72,.5,'sawtooth',.05,0]],
+      end1:[[110,3,'sine',.07,0],[165,2.4,'sine',.035,.06],[220,2,'sine',.02,.12]],
+      end2:[[72,.7,'sawtooth',.05,0],[54,1.6,'triangle',.04,.25]],
+      end3:[[261.6,2.4,'sine',.05,0],[329.6,2.2,'sine',.04,.08],[392,2.8,'sine',.04,.16],[523.3,2.6,'sine',.02,.24]],
       zone:[[330,.2,'sine',.03,0]],boss:[[55,.9,'square',.06,0]],clang:[[1180,.1,'square',.035,0],[760,.16,'triangle',.03,.02]],warn:[[760,.06,'square',.02,0],[980,.07,'square',.015,.05]],heavy:[[110,.16,'sawtooth',.06,0],[70,.2,'square',.05,.03]],cast:[[420,.12,'triangle',.03,0],[300,.14,'triangle',.02,.05]]};
     const seq=bank[kind]||[];
     for(const[f,du,ty,g,delay]of seq){
@@ -117,6 +125,14 @@ function snd(kind){
 /* a low drone under each region, and a harder pulse once the Warden wakes */
 let amb=null;
 const AMB=[55,58.27,49,46.25,43.65];
+/* the drone is the same three sines everywhere; this filtered noise layer is what makes a place audible:
+   wind in the wood, a low murmur among the saints, drips below, a thin whistle on the spire, a choir in the temple */
+const AMBF=[[520,.9,.05],[240,1.2,.035],[900,6,.02],[1500,9,.018],[300,2.2,.045]];
+function noiseBuffer(){
+  const b=ac.createBuffer(1,Math.floor(ac.sampleRate*2),ac.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  return b;
+}
 function audio(){
   if(!ac||amb)return amb;
   try{
@@ -128,7 +144,11 @@ function audio(){
       o.type=i?'sine':'triangle';o.frequency.value=55*(1+i*.5);
       og.gain.value=i?.18:.4;o.connect(og);og.connect(lp);o.start();osc.push(o);
     }
-    amb={g,lp,osc,boss:0};
+    const src=ac.createBufferSource();src.buffer=noiseBuffer();src.loop=true;
+    const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=600;bp.Q.value=.8;
+    const ng=ac.createGain();ng.gain.value=.04;
+    src.connect(bp);bp.connect(ng);ng.connect(g);src.start();
+    amb={g,lp,osc,src,bp,ng,boss:0};
     ambZone();
   }catch(e){}
   return amb;
@@ -139,6 +159,8 @@ function ambZone(){
   amb.osc[0].frequency.value=base;
   amb.osc[1].frequency.value=base*1.19;
   amb.osc[2].frequency.value=base*1.5;
+  const a=AMBF[zone]||AMBF[0];
+  amb.bp.frequency.value=a[0];amb.bp.Q.value=a[1];amb.ng.gain.value=a[2];
 }
 function ambBoss(on){
   if(!amb)return;
@@ -153,14 +175,18 @@ function ambGain(){
 
 /* ------------------------------------------------------------------ save */
 function save(){
-  try{localStorage.setItem(SAVE,JSON.stringify({cp:K.cp,hp:K.hp,maxhp:K.maxhp,dmg:K.dmg,flask:K.flask,maxflask:K.maxflask,
+  try{localStorage.setItem(SAVE,JSON.stringify({v:SAVE_V,cp:K.cp,hp:K.hp,maxhp:K.maxhp,dmg:K.dmg,flask:K.flask,maxflask:K.maxflask,
     sigils:K.sigils,hammer:K.hammer,warden:K.warden,bossDead:K.bossDead,kills:K.kills,endings:K.endings,
-    relic:K.relic,mute:K.mute,fx:K.fx,story:K.story,text:K.text}))}catch(e){}
+    relic:K.relic,mute:K.mute,fx:K.fx,story:K.story,text:K.text,hand:K.hand,graves:K.graves,
+    candleDead:K.candleDead,hint:K.hint,lastEnd:K.lastEnd,best:K.best}))}catch(e){}
   saved=true;
 }
+/* a v2 save has none of the later fields; each one defaults, so an old vigil loads as itself.
+   A save from a newer build is left alone rather than half-read. */
 function load(){
   let s=null;try{s=JSON.parse(localStorage.getItem(SAVE)||'null')}catch(e){}
   if(!s||typeof s!=='object')return false;
+  if(s.v>SAVE_V)return false;
   K.cp=s.cp??0;K.hp=s.hp??100;K.maxhp=s.maxhp??100;K.dmg=s.dmg??25;
   K.flask=s.flask??3;K.maxflask=s.maxflask??3;
   K.sigils=Array.isArray(s.sigils)&&s.sigils.length===5?s.sigils.slice():[0,0,0,0,0];
@@ -168,7 +194,11 @@ function load(){
   K.endings=Array.isArray(s.endings)?s.endings.slice():[];
   K.relic=s.relic?1:0;K.mute=s.mute?1:0;
   K.fx=s.fx===1?1:2;K.story=s.story?1:0;K.text=s.text===2?2:1;
-  setText();
+  K.hand=s.hand?1:0;K.candleDead=s.candleDead?1:0;K.hint=s.hint?1:0;
+  K.lastEnd=[0,1,2,3].indexOf(s.lastEnd)>=0?s.lastEnd:0;
+  K.graves=Array.isArray(s.graves)?s.graves.filter(g=>g&&typeof g.x==='number'&&typeof g.zi==='number').slice(-3):[];
+  K.best=(s.best&&typeof s.best==='object')?s.best:{};
+  setText();applyHand();
   syncK();
   saved=true;
   return true;
@@ -210,6 +240,8 @@ function buildZone(zi,o){
     sh(70);np(250,'warden');np(1000,'candle');
     f(300,240,340,'skeleton');f(600,430,780,'mourner');f(1150,860,1230,'skeleton');
     it('sigil',1110,165,1);
+    /* she keeps the fifth ember; it only falls where she stood */
+    if(K.candleDead&&!K.sigils[4])it('sigil',1000,205,4);
   }else if(zi===2){
     g(0,300);g(348,700);g(748,1100);g(1148,1500);g(1548,1700);
     hz(430,26);hz(1250,26);
@@ -236,7 +268,6 @@ function buildZone(zi,o){
     s(160,185,80);s(420,150,90);s(700,185,80);s(860,140,70);s(1180,170,90);
     sh(80);
     f(300,120,420,'skeleton');f(560,420,700,'mourner');
-    it('sigil',740,165,4);
   }
 }
 function makeBoss(px){
@@ -248,6 +279,7 @@ function buildWorld(){
   for(let zi=0;zi<ZONES.length;zi++)buildZone(zi,ZSTART[zi]);
   items=items.filter(it=>!(it.kind==='sigil'&&K.sigils[it.n])&&!(it.kind==='hammer'&&K.hammer)&&!(it.kind==='relic'&&K.relic));
   for(const s of shrines)s.lit=s.n<=K.cp;
+  if(K.candleDead)npcs=npcs.filter(n=>n.who!=='candle');
   gate=[ZSTART[4]+1000,110,16,120];
   if(K.bossDead)gate[2]=0;
   solids.push(gate);
@@ -261,6 +293,15 @@ const solidHit=(s,o)=>s[2]>0&&s[3]>0&&hit(s,o); /* a zero-width rect is an opene
 const ov=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
 const zoneOf=px=>{for(let i=ZONES.length-1;i>=0;i--)if(px>=ZSTART[i])return i;return 0};
 const countSigils=()=>K.sigils.reduce((a,b)=>a+b,0);
+const fxOn=()=>K.fx>1&&!autoFx;
+const clock=s=>{const m=Math.floor(Math.max(0,s)/60),r=Math.floor(Math.max(0,s)%60);return m+':'+(r<10?'0':'')+r};
+function applyHand(){document.body.classList.toggle('lh',!!K.hand)}
+/* death leaves a mark where it happened, and the world keeps the last three */
+function noteGrave(px,zi){
+  const g=K.graves.find(q=>q.zi===zi&&Math.abs(q.x-px)<40);
+  if(g)g.n=(g.n||1)+1;
+  else{K.graves.push({x:Math.round(px),zi,n:1});while(K.graves.length>3)K.graves.shift()}
+}
 
 function spawn(px,py){
   p={x:px,y:py,w:12,h:28,vx:0,vy:0,face:1,ground:false,atk:0,roll:0,inv:0,rest:0,st:100,heal:0,hitSet:new Set(),swingN:0,heavy:0,combo:0,comboT:0,atkDmg:25};
@@ -279,8 +320,9 @@ function F(px){x.font=Math.round(px*uiScale)+'px Georgia'}
 function setText(){uiScale=K.text===2?1.28:1}
 /* a fresh vigil keeps the endings and the settings, not the road behind you */
 function resetRun(){
-  const keep=K.endings.slice(),st={mute:K.mute,fx:K.fx,story:K.story,text:K.text};
-  Object.assign(K,{cp:0,hp:100,maxhp:100,dmg:25,flask:3,maxflask:3,sigils:[0,0,0,0,0],hammer:0,warden:0,bossDead:0,relic:0,kills:0,endings:keep,mute:st.mute,fx:st.fx,story:st.story,text:st.text});
+  const keep=K.endings.slice(),st={mute:K.mute,fx:K.fx,story:K.story,text:K.text,hand:K.hand,best:K.best,lastEnd:K.lastEnd};
+  Object.assign(K,{cp:0,hp:100,maxhp:100,dmg:25,flask:3,maxflask:3,sigils:[0,0,0,0,0],hammer:0,warden:0,bossDead:0,relic:0,kills:0,hint:0,candleDead:0,graves:[],endings:keep,mute:st.mute,fx:st.fx,story:st.story,text:st.text,hand:st.hand,best:st.best,lastEnd:st.lastEnd});
+  runT=0;splits=[];
   syncK();K.hp=K.maxhp;
 }
 function newGame(){
@@ -294,7 +336,7 @@ function continueGame(){
   buildWorld();
   const sh=shrines[clamp(K.cp,0,shrines.length-1)];
   spawn((sh?sh.x:60)+10,202);
-  mode='play';dlg=null;ending=0;
+  mode='play';dlg=null;ending=0;runT=0;splits=[];
   msg='You walk back into the dark.';msgT=2.4;bannerTxt=ZONES[zone].name;bannerT=2.4;
 }
 function respawn(){
@@ -308,7 +350,9 @@ function respawn(){
 function die(){
   if(mode!=='play')return;
   mode='dead';dead=1.4;snd('die');shake=8;
-  if(p){p.vx=0;p.vy=0}
+  if(p){p.vx=0;p.vy=0;noteGrave(p.x+6,zone)}
+  /* the save holds the vigil you wake into, never the corpse on screen */
+  const hp=K.hp,fl=K.flask;K.hp=K.maxhp;K.flask=K.maxflask;save();K.hp=hp;K.flask=fl;
 }
 function heal(){
   if(mode!=='play'||dlg)return;
@@ -318,7 +362,7 @@ function heal(){
 }
 
 /* ------------------------------------------------------------- interact */
-function nearNpc(){const cx=p.x+6,cy=p.y+14;for(const n of npcs)if(Math.abs(n.x+7-cx)<30&&Math.abs(n.y-cy)<40)return n;return null}
+function nearNpc(){const cx=p.x+6,cy=p.y+14;for(const n of npcs)if(!n.dead&&Math.abs(n.x+7-cx)<30&&Math.abs(n.y-cy)<40)return n;return null}
 function nearShrine(){const cx=p.x+6;for(const s of shrines)if(Math.abs(s.x-cx)<34)return s;return null}
 function nearBell(){return Math.abs(p.x+6-bell.x)<52}
 function promptText(){
@@ -361,7 +405,7 @@ function talk(n){
   if(n.who==='refugee'){
     lines=K.warden>=2
       ?['You carry the Warden\'s edge now.','The temple gate is past the broken spire. Five regions, one bell.']
-      :['The bell has not rung since the sky went black.','Walk with the arrows. Jump the gaps. Strike what stands in your way.','Roll through a cut and it will not bite you.'];
+      :['Two quick cuts, then a third — that third is the finisher.','The bell has not rung since the sky went black.','Walk with the arrows. Jump the gaps. Strike what stands in your way.','Roll through a cut and it will not bite you.'];
   }else if(n.who==='warden'){
     if(K.warden===0){
       lines=['You are still standing. Good.','My hammer sleeps below, in the cathedral, on the high altar.','Bring it back and I will wake the edge of your blade.'];
@@ -378,9 +422,10 @@ function talk(n){
   }else if(n.who==='candle'){
     lines=countSigils()>=5
       ?['All five embers. Then the bell may sing instead of scream.','Ring it, and choose for all of us.']
-      :['Five embers of the bell lie across the five regions.','One in the wood. One in the saints. One below. One on the spire. One in the temple.'];
+      :K.candleDead?['You took it already, knight.']
+      :['Five embers of the bell lie across the five regions.','Four wait where they fell. The fifth is in my hands.','Take it, if your errand is worth my life.'];
   }else{
-    lines=['The bell-warden cannot be cut down in one breath.','Its club sends a wave along the ground. Jump it.','Its charge is slower than you. Roll past.'];
+    lines=['The bell-warden cannot be cut down in one breath.','Its club sends a wave along the ground. Jump it.','Its charge is slower than you. Roll past.','The fifth ember never reached the temple. The Candlewife keeps it.'];
   }
   dlg={name:NAMES[n.who]||'THE DEAD',lines,i:0,chars:0};
 }
@@ -391,13 +436,19 @@ function advance(){
   dlg.i++;dlg.chars=0;
   if(dlg.i>=dlg.lines.length)dlg=null;
 }
-function recordEnding(n){if(!K.endings.includes(n))K.endings.push(n);save()}
+function recordEnding(n){
+  if(!K.endings.includes(n))K.endings.push(n);
+  const s=Math.round(runT);
+  if(s>0&&(!K.best[n]||s<K.best[n]))K.best[n]=s;
+  splits[zone]=runT;
+  K.lastEnd=n;save();
+}
 function ringBell(){
   ending=countSigils()>=5?3:1;
-  mode='ending';snd('bell');recordEnding(ending);
+  mode='ending';snd(ending===3?'end3':'end1');recordEnding(ending);
 }
 function breakBell(){
-  ending=2;mode='ending';snd('die');shake=10;recordEnding(ending);
+  ending=2;mode='ending';snd('end2');shake=10;recordEnding(ending);
 }
 
 /* ------------------------------------------------------------------ boss */
@@ -520,7 +571,7 @@ function foeStep(e,d){
   const blade=bladeBox();
   if(blade&&!p.hitSet.has(e)&&ov(blade,e)){
     p.hitSet.add(e);
-    if(e.kind==='penitent'&&e.state==='guard'){
+    if(e.kind==='penitent'&&e.state==='guard'&&!p.heavy){
       /* the shield eats the blow: the knight recoils, the Penitent answers */
       p.atk=0;p.heavy=0;p.rest=Math.max(p.rest,.3);hitstop=Math.max(hitstop,.05);
       spark(e.x+e.w/2,e.y+10,p.face);snd('clang');shake=Math.max(shake,2);
@@ -530,8 +581,15 @@ function foeStep(e,d){
     e.hp-=p.atkDmg;e.flash=.15;hitstop=Math.max(hitstop,p.heavy?.09:.055);spark(e.x+e.w/2,e.y+8,p.face);
     e.x=clamp(e.x+p.face*(p.heavy?40:24),e.min,e.max);
     if(p.heavy)shake=Math.max(shake,4);
-    e.state='stun';e.t=.38;snd('hit');
-    if(e.hp<=0)K.kills++;
+    /* a heavy swing goes through the shield and leaves the guard open */
+    if(e.kind==='penitent'&&e.state==='guard'){
+      e.state='stun';e.t=.95;msg='The guard breaks.';msgT=1.6;
+    }else{e.state='stun';e.t=.38}
+    snd('hit');
+    if(e.hp<=0){
+      K.kills++;e.die=.4;hitstop=Math.max(hitstop,.1);
+      for(let i=0;i<9;i++)parts.push({x:e.x+e.w/2,y:e.y+8,vx:(Math.random()-.5)*120,vy:-30-Math.random()*90,life:.4});
+    }
     return;
   }
   const dx=p.x-e.x,near=Math.abs(p.y-e.y)<34;
@@ -572,7 +630,9 @@ function step(d){
     return;
   }
   const zi=zoneOf(p.x+6);
-  if(zi!==zone){zone=zi;ambZone();bannerTxt=ZONES[zi].name;bannerT=2.6;snd('zone')}
+  runT+=d;
+  /* a region's split is the moment you leave it */
+  if(zi!==zone){splits[zone]=runT;zone=zi;ambZone();bannerTxt=ZONES[zi].name;bannerT=2.6;snd('zone')}
 
   want.a-=d;want.d-=d;
   p.atk-=d;p.roll-=d;p.inv-=d;p.rest-=d;p.heal-=d;
@@ -583,6 +643,8 @@ function step(d){
   const dir=keys.r-keys.l;
   if(dir&&free)p.face=dir;
 
+  /* holding attack keeps swinging: the queued press survives the recovery window */
+  if(keys.a&&free&&p.st>=(p.combo>=2?30:18))want.a=.18;
   if(free&&want.d>0&&p.st>=25){
     p.st-=25;p.roll=.3;p.inv=Math.max(p.inv,.35);p.rest=.7;want.d=0;snd('swing');
   }else if(free&&want.a>0&&p.st>=(p.combo>=2?30:18)){
@@ -591,12 +653,13 @@ function step(d){
       p.st-=30;p.atk=.55;p.rest=.95;p.heavy=1;p.combo=0;p.comboT=0;p.atkDmg=Math.round(K.dmg*1.7);p.swingN=0;snd('heavy');
     }else{
       p.st-=18;p.atk=.32;p.rest=.55;p.heavy=0;p.combo++;p.comboT=.8;p.atkDmg=K.dmg;p.swingN=p.swingN%2+1;snd('swing');
+      if(p.combo>=2&&!K.hint){K.hint=1;msg='Two cuts in — strike again for the finisher.';msgT=3.2;save()}
     }
     if(K.bossDead&&Math.abs(p.x+6-bell.x)<52){breakBell();return}
   }else if(free&&want.d>0){
-    want.d=0;msg='Too tired to roll.';msgT=1.1;stamFlash=.5;
+    want.d=0;stamFlash=.5;if(msgT<=0){msg='Too tired to roll.';msgT=1.1}
   }else if(free&&want.a>0){
-    want.a=0;msg='Too tired to strike.';msgT=1.1;stamFlash=.5;
+    want.a=0;stamFlash=.5;if(msgT<=0){msg='Too tired to strike.';msgT=1.1}
   }
 
   const target=p.roll>0?p.face*240:(p.atk>0&&p.ground?0:dir*120);
@@ -656,9 +719,18 @@ function step(d){
     }
   }
   items=items.filter(it=>!it.taken);
+  /* the one person in the world you can cut down, and only for that ember */
+  if(bl)for(const n of npcs){
+    if(n.who!=='candle'||n.dead||p.hitSet.has(n))continue;
+    if(!ov(bl,{x:n.x,y:n.y-30,w:14,h:30}))continue;
+    p.hitSet.add(n);n.dead=1;K.candleDead=1;
+    items.push({kind:'sigil',x:n.x+2,y:206,w:14,h:14,n:4});
+    spark(n.x+7,n.y-16,p.face);shake=5;msg='She lets go of the last ember.';msgT=3;snd('die');save();
+  }
+  items=items.filter(it=>!it.taken);
 
   for(const c of cracks)c.flash=Math.max(0,c.flash-d);
-  for(const e of foes)foeStep(e,d);
+  for(const e of foes){if(e.die>0)e.die-=d;else foeStep(e,d)}
   for(let i=bolts.length-1;i>=0;i--){
     const o=bolts[i];
     o.x+=o.vx*d;o.y+=o.vy*d;o.life-=d;
@@ -681,7 +753,7 @@ function press(k,v){
       if(mode==='title'){if(load()){confirmAt=0;continueGame()}}
       else if(mode==='play')heal();
     }
-    if(k==='a'||k==='d')want[k]=.15;
+    if(k==='a'||k==='d')want[k]=.18;
     if(k==='j'&&mode==='play')buffer=.12;
   }
   if(k==='j'&&!v&&p&&p.vy<-100)p.vy=-100;
@@ -704,13 +776,23 @@ function canvasPoint(e){
   return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H};
 }
 function canvasTap(cp){
-  if(mode==='title'){if(cp.y>206&&cp.y<236&&Math.abs(cp.x-W/2)<110){mode='gallery';snd('pick')}return}
+  if(diag){diag=0;return}
+  if(mode==='title'){
+    if(cp.y>206&&cp.y<236&&Math.abs(cp.x-W/2)<110){mode='gallery';snd('pick');return}
+    if(cp.y>64&&cp.y<102&&Math.abs(cp.x-W/2)<120){
+      const now=performance.now();
+      diagTaps=now-diagAt<600?diagTaps+1:1;diagAt=now;
+      if(diagTaps>=3){diag=1;diagTaps=0;snd('zone')}
+    }
+    return;
+  }
   if(mode==='gallery'){mode='title';snd('zone');return}
   if(mode==='ending')return;
   if(paused){menuTap(cp);return}
   if(mode==='play'&&!dlg&&cp.x>2&&cp.x<31&&cp.y>2&&cp.y<28){paused=1;snd('zone')}
 }
 addEventListener('pointerdown',e=>{
+  touches++;
   if(!ac){try{const A=window.AudioContext||window.webkitAudioContext;if(A)ac=new A()}catch(err){}}
   audio();
   const k=at(e);
@@ -904,6 +986,7 @@ function drawItem(it){
   }
 }
 function drawNpc(n){
+  if(n.dead)return;
   shadowAt(n.x+7,n.y,16);
   const bob=Math.sin(t*2+n.x*.05)*1;
   x.save();x.translate(Math.round(n.x+7),n.y);
@@ -931,9 +1014,11 @@ function drawBell(){
   R('#8a6a2e',bx-2+sw,by-58,4,6);
 }
 function drawFoe(e){
-  if(e.hp<=0)return;
+  const dying=e.die>0;
+  if(e.hp<=0&&!dying)return;
   shadowAt(e.x+6,e.y+e.h,14);
-  x.save();x.translate(Math.round(e.x+6),Math.round(e.y+e.h));x.scale(e.face,1);
+  x.globalAlpha=dying?clamp(e.die/.4,0,1):1;
+  x.save();x.translate(Math.round(e.x+6),Math.round(e.y+e.h));x.scale(e.face,dying?.55+.45*clamp(e.die/.4,0,1):1);
   const c=e.flash>0?'#ffffff':(e.kind==='mourner'?'#b9c6d6':'#c9c4ae');
   const k=e.state==='walk'?Math.round(Math.sin(t*9)*2):0;
   R(c,-4+k,-8,2,8);R(c,2-k,-8,2,8);
@@ -950,10 +1035,22 @@ function drawFoe(e){
     if(e.state==='wind')R('#b06ad0',-3,-38,6,6);
   }
   x.restore();
+  x.globalAlpha=1;
+  if(dying)return;
   const bw=e.kind==='choir'?28:20;
   R('#3b3f52',e.x-4,e.y-6,bw,2);
   R('#c0392b',e.x-4,e.y-6,Math.max(0,e.hp/e.maxhp*bw),2);
   if(e.state==='wind'){const ty=e.y-e.h-9;R(GOLD,e.x+4,ty,3,7);R(GOLD,e.x+4,ty+8,3,2)}
+}
+/* a shade kneeling where this run ended, a world coordinate */
+function drawGrave(g){
+  x.globalAlpha=.85;
+  R('rgba(10,9,18,.5)',g.x-8,228,16,2);
+  R('#3a3550',g.x-6,212,12,18);
+  R('#4a4564',g.x-5,203,10,11);
+  R('rgba(217,221,232,.16)',g.x-5,203,10,1);
+  R('rgba(214,168,79,.55)',g.x-1,199,2,3);
+  x.globalAlpha=1;
 }
 function drawCracks(){
   for(const c of cracks){
@@ -1096,6 +1193,11 @@ function hud(){
     R(has?GOLD:'#3b3a47',fx+1,39,6,7);
     R(has?'#f0d79d':'#24222e',fx+2,40,2,4);
   }
+  /* three pips: the third burns while the finisher is loaded */
+  for(let i=0;i<3;i++){
+    const ready=p.combo>=2,i2=i<p.combo||ready,hot=i2&&ready&&i===2&&Math.sin(t*10)>0;
+    R(i2?(hot?'#f0d79d':GOLD):'#2f2c40',96+i*9,39,6,6);
+  }
   for(let i=0;i<5;i++){
     const sx=W-18-i*16;
     if(K.sigils[i]){R(GOLD,sx-4,10,9,9);R('#f0d79d',sx-1,13,3,3)}
@@ -1150,13 +1252,31 @@ function drawDlg(){
   x.textAlign='right';
   x.fillText('USE — continue',W-24,top+h-12);
 }
+/* the title remembers the last thing the bell became */
+function titleScene(){
+  const e=K.lastEnd;
+  if(e===1){
+    /* the grateful dead, standing where they rose */
+    for(let i=0;i<5;i++){const gx=W/2-100+i*50;R('rgba(160,170,200,.13)',gx,186,9,26);R('rgba(160,170,200,.13)',gx-2,178,13,9)}
+  }else if(e===2){
+    x.strokeStyle='rgba(139,147,166,.55)';x.lineWidth=1;
+    x.beginPath();x.moveTo(W/2-18,78);x.lineTo(W/2-4,112);x.lineTo(W/2-20,140);x.lineTo(W/2-2,172);x.stroke();
+    x.strokeStyle='rgba(9,8,16,.9)';x.lineWidth=3;
+    x.beginPath();x.moveTo(W/2-18,78);x.lineTo(W/2-4,112);x.lineTo(W/2-20,140);x.lineTo(W/2-2,172);x.stroke();
+  }else if(e===3){
+    const g=x.createRadialGradient(W/2,150,4,W/2,150,124);
+    g.addColorStop(0,'rgba(214,168,79,.16)');g.addColorStop(1,'rgba(214,168,79,0)');
+    x.fillStyle=g;x.fillRect(0,40,W,250);
+    for(let i=0;i<10;i++)R('rgba(240,215,157,.5)',W/2-70+i*15,182-((t*14+i*23)%90),2,2);
+  }
+}
 function title(){
   R('rgba(9,8,16,.9)',0,0,W,H);
   x.textAlign='center';
   const tg=x.createRadialGradient(W/2,86,8,W/2,86,130);
   tg.addColorStop(0,'rgba(214,168,79,.12)');tg.addColorStop(1,'rgba(214,168,79,0)');
   x.fillStyle=tg;x.fillRect(0,0,W,214);
-  bellSilhouette();
+  bellSilhouette();titleScene();
   x.fillStyle=GOLD;F(30);
   x.fillText('THE LAST BELL',W/2,94);
   x.fillStyle=DIM;F(13);
@@ -1167,6 +1287,7 @@ function title(){
   x.fillStyle=DIM;F(13);
   x.fillText('endings found  '+K.endings.length+' / 3',W/2,220);
   if(K.endings.length){x.fillStyle='rgba(214,168,79,.6)';F(10);x.fillText('tap here to read them',W/2,234)}
+  if(K.best&&K.best[K.lastEnd]){x.fillStyle='rgba(139,147,166,.6)';F(9);x.fillText('best vigil '+clock(K.best[K.lastEnd]),W/2,206)}
   if(innerWidth<innerHeight){x.fillStyle='rgba(139,147,166,.75)';F(10);x.fillText('turn the phone sideways for a bigger view',W/2,262)}
   x.fillText('◀ ▶ walk   JUMP   ATK   DODGE   HEAL   USE',W/2,246);
 }
@@ -1178,10 +1299,12 @@ function endCard(){
   x.fillText(e.t,W/2,90);
   R('rgba(214,168,79,.5)',W/2-40,104,80,1);
   x.fillStyle=INK;F(13);
-  e.s.split('\n').forEach((ln,i)=>x.fillText(ln,W/2,132+i*Math.round(18*uiScale)));
+  const body=ending===3&&K.candleDead&&e.s2?e.s2:e.s;
+  body.split('\n').forEach((ln,i)=>x.fillText(ln,W/2,132+i*Math.round(18*uiScale)));
   x.fillStyle=DIM;
   x.fillText('USE — return to the title',W/2,212);
   x.fillText('endings found  '+K.endings.length+' / 3',W/2,234);
+  if(K.best[ending]){x.fillStyle='rgba(214,168,79,.7)';F(11);x.fillText('your fastest vigil · '+clock(K.best[ending]),W/2,254)}
 }
 /* one geometry for both drawing and hit-testing the menu */
 const MENU={mx:14,mw:192,my:46,mh:20,ox:228,ow:238,oy:40,og:26,oh:22};
@@ -1193,6 +1316,7 @@ function menuRows(){
     ['fx','Effects · '+(K.fx===1?'reduced':'full')],
     ['text','Text · '+(K.text===2?'large':'normal')],
     ['vigil','Vigil · '+(K.story?'story':'standard')],
+    ['hand','Hand · '+(K.hand?'left':'right')],
     ['abandon','Abandon the vigil']
   ];
   return rows.map((r,i)=>({id:r[0],label:r[1],y:MENU.oy+i*MENU.og}));
@@ -1208,9 +1332,10 @@ function menuTap(cp){
 function menuAct(id){
   if(id==='resume'){paused=0;snd('zone')}
   else if(id==='sound'){K.mute=K.mute?0:1;ambGain();save();snd('pick')}
-  else if(id==='fx'){K.fx=K.fx===1?2:1;save();snd('pick')}
+  else if(id==='fx'){K.fx=K.fx===1?2:1;autoFx=0;slowT=0;save();snd('pick')}
   else if(id==='text'){K.text=K.text===2?1:2;setText();save();snd('pick')}
   else if(id==='vigil'){K.story=K.story?0:1;syncK();save();snd('pick')}
+  else if(id==='hand'){K.hand=K.hand?0:1;applyHand();save();snd('pick')}
   else if(id==='abandon')abandon();
 }
 /* resting at a shrine you have already lit: the only fast travel in the world */
@@ -1232,14 +1357,19 @@ function abandon(){
 function pauseCard(){
   R('rgba(9,8,16,.95)',0,0,W,H);
   x.textAlign='center';F(18);x.fillStyle=GOLD;x.fillText('PAUSED',W/2,26);
+  x.textAlign='right';F(11);x.fillStyle=DIM;x.fillText(clock(runT),W-14,26);x.textAlign='left';
   x.textAlign='left';F(10);x.fillStyle=DIM;x.fillText('THE ROAD',MENU.mx,MENU.my-8);
   for(let i=0;i<ZONES.length;i++){
     const y=MENU.my+i*MENU.mh,sh=shrines.find(s=>s.zi===i),lit=sh&&sh.n<=K.cp;
     R(lit?'rgba(214,168,79,.14)':'rgba(32,30,48,.7)',MENU.mx,y,MENU.mw,MENU.mh-2);
     if(lit)R(GOLD,MENU.mx,y,2,MENU.mh-2);
     F(9);x.fillStyle=i===zone?INK:DIM;x.fillText(SHORT[i],MENU.mx+8,y+12);
-    R(K.sigils[i]?'rgba(214,168,79,.9)':'rgba(70,66,90,.8)',164,y+6,7,7);
-    R(lit?'rgba(214,168,79,.95)':(sh?'rgba(70,66,90,.8)':'rgba(40,38,56,.8)'),182,y+6,7,7);
+    /* where this run has died, one small tick each */
+    const deaths=K.graves.filter(g=>g.zi===i).reduce((a,g)=>a+Math.min(3,g.n||1),0);
+    for(let k=0;k<deaths;k++)R('rgba(192,57,43,.8)',136+k*5,y+9,3,4);
+    R(K.sigils[i]?'rgba(214,168,79,.9)':'rgba(70,66,90,.8)',150,y+6,7,7);
+    R(lit?'rgba(214,168,79,.95)':(sh?'rgba(70,66,90,.8)':'rgba(40,38,56,.8)'),168,y+6,7,7);
+    if(splits[i]!==undefined){F(8);x.textAlign='right';x.fillStyle='rgba(139,147,166,.85)';x.fillText(clock(splits[i]),MENU.mx+MENU.mw-6,y+12);x.textAlign='left'}
   }
   for(const r of menuRows()){
     R(r.id==='abandon'?'rgba(74,30,38,.75)':'rgba(42,38,60,.85)',MENU.ox,r.y,MENU.ow,MENU.oh);
@@ -1259,7 +1389,10 @@ function galleryCard(){
       F(10);x.fillStyle=INK;
       e.s.split('\n').forEach((ln,i)=>x.fillText(ln,W/2,y+16+i*Math.round(14*uiScale)));
       y+=16+14*e.s.split('\n').length+12;
-    }else y+=30;
+    }else{
+      F(9);x.fillStyle='rgba(139,147,166,.75)';x.fillText('— '+e.h,W/2,y+13);
+      y+=36;
+    }
   }
   F(10);x.fillStyle=DIM;x.fillText('tap to go back',W/2,H-10);
 }
@@ -1301,6 +1434,7 @@ function draw(){
   drawCracks();
   drawHazards();
   for(const s of shrines)drawShrine(s);
+  for(const g of K.graves)if(g.zi===zone)drawGrave(g);
   for(const it of items)drawItem(it);
   for(const n of npcs)drawNpc(n);
   drawBell();
@@ -1312,12 +1446,11 @@ function draw(){
   drawParts();
   fog();
   x.restore();
-  if(K.fx>1)foreground();
-  if(K.fx>1)motes();
+  if(fxOn()){foreground();motes()}
   const abyss=x.createLinearGradient(0,212,0,H);
   abyss.addColorStop(0,'rgba(6,5,12,0)');abyss.addColorStop(1,'rgba(6,5,12,.6)');
   x.fillStyle=abyss;x.fillRect(0,212,W,H-212);
-  if(K.fx>1){
+  if(fxOn()){
     const vg=x.createRadialGradient(W/2,H/2,H*.28,W/2,H/2,W*.7);
     vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(4,3,10,.5)');
     x.fillStyle=vg;x.fillRect(0,0,W,H);
@@ -1330,17 +1463,63 @@ function draw(){
   if(mode==='ending')endCard();
   if(mode==='gallery')galleryCard();
   if(paused)pauseCard();
+  if(diag)diagCard();
 }
 
 /* ------------------------------------------------------------------ loop */
 let last=0;
+/* if the device cannot hold the frame rate, drop the decoration before the game suffers */
+function perfWatch(raw){
+  if(!(raw>0))return;
+  fpsAvg=fpsAvg?fpsAvg*.92+raw*.08:raw;
+  if(autoFx||K.fx===1){slowT=0;return}
+  if(fpsAvg>.024){slowT+=raw;if(slowT>2){autoFx=1;msg='Effects reduced to keep the pace.';msgT=3.2}}
+  else slowT=Math.max(0,slowT-raw*2);
+}
 function loop(now){
-  const d=Math.min(.033,(now-(last||now))/1000);
+  const raw=(now-(last||now))/1000,d=Math.min(.033,raw);
   last=now;
+  perfWatch(raw);
   step(d);
   draw();
   requestAnimationFrame(loop);
 }
+/* three taps on the wordmark: what only a phone can tell us */
+function diagCard(){
+  const r=document.getElementById('c').getBoundingClientRect();
+  const standalone=(typeof matchMedia==='function'&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone;
+  const lines=[
+    'fps '+(fpsAvg?Math.round(1/fpsAvg):0)+(autoFx?'  (effects auto-reduced)':''),
+    'window '+innerWidth+'×'+innerHeight+'   dpr '+(window.devicePixelRatio||1),
+    'stage '+Math.round(r.width)+'×'+Math.round(r.height),
+    'touches '+touches+'   audio '+(ac?ac.state:'none')+(K.mute?' muted':''),
+    'installed '+(standalone?'yes':'no')+'   save '+(localStorage.getItem(SAVE)||'').length+' b',
+    'ua '+String(navigator.userAgent).slice(0,44),
+    'last error '+(lastErr||'none')
+  ];
+  R('rgba(9,8,16,.96)',0,0,W,H);
+  x.textAlign='left';F(11);x.fillStyle=GOLD;x.fillText('DIAGNOSTICS',16,20);
+  F(9);x.fillStyle=INK;
+  lines.forEach((l,i)=>x.fillText(l,16,42+i*17));
+  x.textAlign='center';x.fillStyle=DIM;x.fillText('tap to close',W/2,H-10);
+}
+/* the page-level safety net: the vignette never comes back from a thrown frame */
+function crashCard(err){
+  if(crashShown)return;crashShown=1;
+  try{
+    lastErr=String(err&&err.message||err||'unknown').slice(0,90);
+    const d=document.createElement('div');
+    d.style.cssText='position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;padding:24px;background:rgba(9,8,16,.96);color:#d9dde8;font:15px Georgia,serif;text-align:center';
+    const a=document.createElement('div');a.textContent='The bell cracked';a.style.cssText='color:#d6a84f;font-size:20px;letter-spacing:.1em';
+    const b=document.createElement('div');b.textContent='Your vigil is kept at the last shrine.';
+    const c=document.createElement('div');c.textContent=lastErr;c.style.cssText='color:#8b93a6;font-size:12px;max-width:32ch;word-break:break-word';
+    const r=document.createElement('button');r.textContent='Reload';r.style.cssText='margin-top:8px;width:auto;height:auto;padding:12px 26px;border-radius:22px;border:2px solid #d6a84f;background:#272238;color:#d6a84f;font:bold 15px Georgia,serif';
+    r.addEventListener('click',()=>location.reload());
+    d.append(a,b,c,r);document.body.append(d);
+  }catch(e){}
+}
+addEventListener('error',e=>{if(e.error||e.message)crashCard(e.error||e.message)});
+addEventListener('unhandledrejection',e=>crashCard(e.reason||'promise'));
 
 /* the canvas fills the stage while keeping its 16:9 pixel ratio (a phone screen is not 480 wide) */
 function fitCanvas(){
