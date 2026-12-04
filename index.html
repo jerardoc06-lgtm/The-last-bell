@@ -20,6 +20,10 @@ canvas{display:block;max-width:100%;max-height:100%;width:auto;height:auto;aspec
 button{width:var(--btn);height:var(--btn);padding:0;border-radius:50%;border:2px solid var(--dim);background:var(--panel);color:var(--ink);font:bold 13px Georgia,serif;touch-action:none;-webkit-tap-highlight-color:transparent}
 button.on{border-color:var(--gold);color:var(--gold);background:#272238}
 #a{grid-column:2/4;width:auto;font-size:14px}
+/* no text to select inside the controls: arrows are shapes, labels ignore touches */
+button svg{width:56%;height:56%;display:block;margin:0 auto;pointer-events:none;fill:currentColor}
+button .lbl{pointer-events:none}
+html,body,button,button *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 p{margin:0;text-align:center;color:var(--dim);font-size:13px}
 @media (max-width:640px){h1{display:none}}
 /* landscape: one row of controls under the canvas, never on top of it */
@@ -37,10 +41,10 @@ button{font-size:11px}
 <h1>The Last Bell</h1>
 <div id="stage"><canvas id="c" width="480" height="270" aria-label="Game screen"></canvas></div>
 <div id="pad">
-<div class="g"><button id="l" aria-label="Move left">◀</button><button id="r" aria-label="Move right">▶</button></div>
+<div class="g"><button id="l" aria-label="Move left"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3.2 5.6 10 13 16.8V3.2Z"/></svg></button><button id="r" aria-label="Move right"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3.2 14.4 10 7 16.8V3.2Z"/></svg></button></div>
 <div class="g act">
-<button id="j" aria-label="Jump">Jump</button><button id="h" aria-label="Heal">Heal</button><button id="e" aria-label="Use">Use</button>
-<button id="d" aria-label="Dodge">Dodge</button><button id="a" aria-label="Attack">Attack</button>
+<button id="j" aria-label="Jump"><span class="lbl">Jump</span></button><button id="h" aria-label="Heal"><span class="lbl">Heal</span></button><button id="e" aria-label="Use"><span class="lbl">Use</span></button>
+<button id="d" aria-label="Dodge"><span class="lbl">Dodge</span></button><button id="a" aria-label="Attack"><span class="lbl">Attack</span></button>
 </div>
 </div>
 <p>Five regions, one silent bell. Fight or slip past the dead, gather the five embers, and decide what the bell becomes. Turn your phone sideways for a bigger view.</p>
@@ -594,6 +598,10 @@ for(const n of ['gesturestart','gesturechange','gestureend'])addEventListener(n,
 addEventListener('selectstart',e=>e.preventDefault());
 addEventListener('dblclick',e=>e.preventDefault(),{capture:true});
 addEventListener('touchcancel',()=>{fingers.clear();sync()});
+/* if Safari still starts a selection or a long-press bubble, drop it immediately */
+function clearSel(){const s=document.getSelection&&document.getSelection();if(s&&s.rangeCount)s.removeAllRanges()}
+document.addEventListener('selectionchange',clearSel);
+addEventListener('pointerdown',e=>{if(e.target&&e.target.closest&&e.target.closest('#pad'))clearSel()},{capture:true});
 const KEYMAP={ArrowLeft:'l',ArrowRight:'r',ArrowUp:'j',' ':'j',x:'a',c:'d',h:'h',e:'e'};
 addEventListener('keydown',e=>{const k=KEYMAP[e.key];if(k){e.preventDefault();press(k,1)}});
 addEventListener('keyup',e=>{const k=KEYMAP[e.key];if(k)press(k,0)});
