@@ -1,6 +1,7 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no"><style>:root{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#0e0c1a;color:#d9dde8}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>The Last Bell</title>
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b0817'/%3E%3Cpath d='M16 5.2c-1.7 0-2.9 1.2-2.9 2.7-3.6 1.4-5.5 4.5-5.5 8.2V21l-1.8 2.6h20.4L24.4 21v-4.9c0-3.7-1.9-6.8-5.5-8.2 0-1.5-1.2-2.7-2.9-2.7z' fill='%23e0b25e'/%3E%3Crect x='13' y='25' width='6' height='3' rx='1.5' fill='%23e0b25e'/%3E%3C/svg%3E">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-512.png">
 <meta name="theme-color" content="#0b0817">
@@ -1282,19 +1283,25 @@ function gateProp(px,zi){
     R('rgba(16,11,30,.55)',qx-1,qy-5,2,10);
   }
   for(let i=-70;i<72;i+=15)R('#241c3c',px+i,by-152,9,7);
-  /* the passage: dark stone, moss, crates */
-  R('rgba(10,7,20,.72)',px-48,by-100,96,100);
+  /* the passage: dark stone under a round opening, moss, crates */
+  x.fillStyle='rgba(10,7,20,.66)';
+  x.beginPath();
+  x.moveTo(px-48,by);
+  x.lineTo(px-48,by-100);
+  x.quadraticCurveTo(px,by-174,px+48,by-100);
+  x.lineTo(px+48,by);
+  x.closePath();x.fill();
   glow(px,by-6,44,'rgba(150,140,200,.12)','rgba(150,140,200,0)');
   R('#3a2c1e',px-36,by-20,20,20);R('#4a381f',px-35,by-19,18,4);R('#4a381f',px-35,by-12,18,2);
   R('#3a2c1e',px-12,by-15,16,15);R('#4a381f',px-11,by-14,14,3);
   R('#2a1f14',px-4,by-9,5,9);
   for(let i=0;i<5;i++)R('rgba(74,98,62,.6)',px-46+i*21,by-2,3,3);
   /* the wall torch, its flame and halo */
-  glow(px-88,by-56,36,'rgba(255,170,80,.34)','rgba(255,150,70,0)');
-  R('#1c1428',px-90,by-50,7,10);
-  R('#f7c877',px-88,by-60-Math.sin(t*9),4,7);
-  R('#fff0c8',px-87,by-58,2,4);
-  R('#ff8a3a',px-89,by-64,6,3);
+  glow(px-44,by-56,38,'rgba(255,170,80,.34)','rgba(255,150,70,0)');
+  R('#1c1428',px-46,by-50,7,10);
+  R('#f7c877',px-44,by-60-Math.sin(t*9),4,7);
+  R('#fff0c8',px-43,by-58,2,4);
+  R('#ff8a3a',px-45,by-64,6,3);
   /* a fire in the passage, and the crimson banner with a cross of gold */
   glow(px-26,by-22,34,'rgba(255,170,90,.3)','rgba(255,150,70,0)');
   R('#2a1f14',px-31,by-24,10,5);
@@ -1360,7 +1367,7 @@ function raven(px,py,s,seed){
 }
 function props(zi){
   const o=ZSTART[zi];
-  gateProp(o-16,zi);
+  gateProp(o+62,zi);
   /* the roadside: lanterns, fences and dead trees, a raven on every other fence */
   for(let i=0;i<10;i++){
     const px=o+150+i*164,n=i%3;
@@ -1702,23 +1709,30 @@ function drawBoss(){
   R('#7c1e2e',-2,-62,4,6);
   for(let i=0;i<3;i++)R(GOLD,-9+i*7,-58,3,3);
   /* the tower shield on the left, the bell-hammer on the right */
-  R('#5a4126',-25,-42,10,40);
-  R('#7c5a32',-24,-41,8,38);
-  R(GOLD,-25,-30,10,2);
-  R('rgba(10,7,20,.5)',-23,-38,6,6);
-  if(b.state==='wind'||b.state==='slam'||b.state==='chargewind'){
-    R('#5a4028',-31,-94,7,54);
-    R('#2a2338',-36,-104,18,16);
-    R('#7c85a3',-36,-104,18,5);
-    R('#aeb7ca',-36,-104,18,2);
-    R('rgba(0,0,0,.3)',-36,-96,18,2);
-  }else{
-    R('#5a4028',20,-48,6,46);
-    R('#2a2338',17,-62,18,16);
-    R('#7c85a3',17,-62,18,5);
-    R('#aeb7ca',17,-62,18,2);
-    R('rgba(0,0,0,.3)',17,-54,18,2);
-  }
+  R('#3a3550',-26,-43,12,42);
+  R('#5a4126',-24,-41,8,38);
+  R('#7c5a32',-23,-40,6,9);
+  R(GOLD,-26,-26,12,2);
+  R('#8b93a6',-23,-36,6,6);
+  R('#aeb7ca',-22,-35,4,4);
+  const maul=(hx,hy)=>{
+    /* the haft, wrapped in leather */
+    R('#6b4a2a',hx+4,hy+20,8,28);
+    R('#8a6a2e',hx+3,hy+26,10,3);
+    R('#8a6a2e',hx+3,hy+36,10,3);
+    R('#2a2338',hx+3,hy+44,10,4);
+    /* the head: an iron block with a bronze band and a bell mouth */
+    poly([hx-4,hy-1,hx+22,hy-1,hx+22,hy+16,hx+27,hy+27,hx-9,hy+27,hx-4,hy+16],'#5d5779');
+    R('#8b93a6',hx-4,hy,26,5);
+    R('#aeb7ca',hx-4,hy,26,2);
+    R('rgba(20,16,34,.55)',hx+18,hy+5,4,11);
+    R('#8b93a6',hx-9,hy+23,36,5);
+    R('#b0b8c8',hx-9,hy+23,36,2);
+    R(GOLD,hx-2,hy+9,22,3);
+    R('rgba(0,0,0,.35)',hx-9,hy+28,36,2);
+  };
+  if(b.state==='wind'||b.state==='slam'||b.state==='chargewind')maul(-14,-116);
+  else maul(15,-70);
   x.restore();
 }
 function drawPlayer(){
