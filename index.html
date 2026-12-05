@@ -125,17 +125,22 @@ const want={a:0,d:0};
 const K={cp:0,hp:100,maxhp:100,dmg:25,flask:3,maxflask:3,sigils:[0,0,0,0,0],hammer:0,warden:0,bossDead:0,kills:0,endings:[],relic:0,mute:0,fx:2,story:0,text:1,
   hand:0,graves:[],candleDead:0,hint:0,lastEnd:0,best:{}};
 /* run clock, frame health, and the diagnostics overlay */
-let runT=0,splits=[],diag=0,diagTaps=0,diagAt=0,fpsAvg=0,slowT=0,autoFx=0,lastErr='',touches=0,crashShown=0;
+let runT=0,splits=[],diag=0,diagTaps=0,diagAt=0,fpsAvg=0,slowT=0,autoFx=0,lastErr='',touches=0,crashShown=0,touchN=0,mouseN=0;
 
 const NAMES={refugee:'REFUGEE',warden:'THE WARDEN',candle:'CANDLEWIFE',pilgrim:'BLIND PILGRIM'};
 /* h is the hint shown while an ending is still locked; s2 is the fifth-ember road */
 const ENDINGS={
-1:{t:'THE BELL TOLLS ONCE MORE',s:'You ring it with empty hands. The dead rise, quiet and grateful,\nand the world breathes in a key it does not remember.',h:'ring it with empty hands, the way it was found'},
-2:{t:'SILENCE',s:'You break the bell. Nothing answers. The dark keeps the last\nword, and the five regions learn to live without a voice.',h:'break the bell instead of ringing it'},
+1:{t:'THE BELL TOLLS ONCE MORE',s:'You ring it with empty hands. The dead rise, quiet and grateful,\nand the world breathes in a key it does not remember.',s2:'You ring it with the Warden\'s iron still on your back. The dead rise,\nand one of them nods before it goes.',h:'ring it with empty hands, the way it was found'},
+2:{t:'SILENCE',s:'You break the bell. Nothing answers. The dark keeps the last\nword, and the five regions learn to live without a voice.',s2:'You break the bell. Three of your own dead lie behind you on the road,\nand the dark keeps the last word for them.',h:'break the bell instead of ringing it'},
 3:{t:'THE LAST BELL SINGS',s:'Five embers in your hands. The bell does not toll. It sings,\nand everything buried remembers its name.',s2:'Five embers, and one of them was hers. The bell sings anyway,\nand no one is left to say what that one cost.',h:'gather all five embers before you touch it'}};
 
 /* ----------------------------------------------------------------- audio */
 let ac=null;
+/* a short pulse where the hardware allows it; iOS has no vibrate, so nothing there */
+function buzz(ms){
+  if(K.mute||K.fx===1)return;
+  try{if(navigator&&navigator.vibrate)navigator.vibrate(ms)}catch(e){}
+}
 function snd(kind){
   if(K.mute)return;
   try{
@@ -388,7 +393,7 @@ function respawn(){
 }
 function die(){
   if(mode!=='play')return;
-  mode='dead';dead=1.4;snd('die');shake=8;
+  mode='dead';dead=1.4;snd('die');shake=8;buzz([30,40,30]);
   if(p){p.vx=0;p.vy=0;noteGrave(p.x+6,zone)}
   /* the save holds the vigil you wake into, never the corpse on screen */
   const hp=K.hp,fl=K.flask;K.hp=K.maxhp;K.flask=K.maxflask;save();K.hp=hp;K.flask=fl;
@@ -586,7 +591,7 @@ function hurt(n,fromX){
   if(mode!=='play'||p.inv>0)return;
   if(K.story)n=Math.round(n*.55);
   K.hp-=n;p.inv=K.story?.65:.8;p.vx=Math.sign(p.x-fromX||1)*160;p.vy=-120;p.atk=0;
-  flash=.18;shake=3;snd('hurt');
+  flash=.18;shake=3;snd('hurt');buzz(18);
   if(K.hp<=0){K.hp=0;die()}
 }
 
@@ -613,7 +618,7 @@ function foeStep(e,d){
     if(e.kind==='penitent'&&e.state==='guard'&&!p.heavy){
       /* the shield eats the blow: the knight recoils, the Penitent answers */
       p.atk=0;p.heavy=0;p.rest=Math.max(p.rest,.3);hitstop=Math.max(hitstop,.05);
-      spark(e.x+e.w/2,e.y+10,p.face);snd('clang');shake=Math.max(shake,2);
+      spark(e.x+e.w/2,e.y+10,p.face);snd('clang');buzz(10);shake=Math.max(shake,2);
       e.state='wind';e.t=.28;
       return;
     }
@@ -653,7 +658,7 @@ function foeStep(e,d){
     else e.state='walk';
   }
   if(e.state==='strike'&&p.inv<=0){
-    const box={x:e.face>0?e.x+e.w:e.x-20,y:e.y,w:20,h:26};
+    const box={x:e.face>0?e.x+e.w:e.x-28,y:e.y,w:28,h:26};
     if(ov(box,p))hurt(e.dmg,e.x);
   }
 }
@@ -833,7 +838,7 @@ function canvasTap(cp){
     return;
   }
   if(mode==='gallery'){mode='title';snd('zone');return}
-  if(mode==='ending')return;
+  if(mode==='ending'){if(cp.y>200&&cp.y<222&&Math.abs(cp.x-W/2)<120)saveCard();return}
   if(paused){menuTap(cp);return}
   if(mode==='play'&&!dlg&&cp.x>W-34&&cp.x<W-4&&cp.y>4&&cp.y<32){paused=1;snd('zone')}
 }
@@ -846,6 +851,7 @@ function boot(){
    rides on the touch events, which always end; pointer events only serve a mouse or a pen. */
 addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch')return;
+  mouseN++;
   boot();
   const k=at(e);
   if(k){e.preventDefault();hold('p'+e.pointerId,k)}
@@ -868,6 +874,7 @@ addEventListener('contextmenu',e=>e.preventDefault());
 /* iPhone: block page zoom, text selection and the long-press callout around the controls */
 const tapStart=new Map();
 addEventListener('touchstart',e=>{
+  touchN+=(e.changedTouches&&e.changedTouches.length)||1;
   const t=e.target,inPad=!!(t&&t.closest&&t.closest('#pad'));
   if(e.touches&&(e.touches.length>1||(inPad&&!t.closest('button'))))e.preventDefault();
   boot();
@@ -915,6 +922,206 @@ addEventListener('blur',()=>{fingers.clear();for(const k in keys)press(k,0)});
 if('serviceWorker' in navigator&&location.protocol==='https:'){
   addEventListener('load',()=>{navigator.serviceWorker.register('./sw.js').catch(()=>{})});
 }
+
+/* ------------------------------------------------------------- sheet tool */
+/* Open the game with ?sheet: drop a reference sheet and it finds the grid,
+   measures the upscale, aligns and quantises it, and writes the sprite rows
+   back out ready to paste. It is the same pass the art was made with, so the
+   sheets can be replaced without going back to the person who drew them. */
+function sheetTool(){
+  const w=document.createElement('div');
+  w.id='sheettool';
+  w.style.cssText='position:fixed;inset:0;z-index:99;background:#0d0a18;color:#e8e2f2;'+
+    'font:13px/1.55 ui-monospace,Menlo,monospace;padding:16px;overflow:auto';
+  w.innerHTML='<div style="color:#e0b25e;font-size:15px;letter-spacing:.12em">SHEET TOOL</div>'+
+    '<div style="color:#a99cc0;max-width:62em;margin:6px 0 14px">Drop a reference sheet. It takes the '+
+    'right-hand column, measures the upscale, aligns each pose to its own grid, quantises the colour '+
+    'and writes rows out ready to paste over the sprite block.</div>'+
+    '<input id="shfile" type="file" accept="image/*">'+
+    '<div id="shinfo" style="color:#a99cc0;white-space:pre-wrap;margin-top:10px"></div>'+
+    '<canvas id="shprev" style="display:block;margin:12px 0;max-width:100%;image-rendering:pixelated;'+
+    'border:1px solid #3d3356"></canvas>'+
+    '<textarea id="shout" spellcheck="false" wrap="off" style="display:block;width:100%;height:200px;'+
+    'background:#15111f;color:#cfc7e0;border:1px solid #3d3356;font:12px/1.4 ui-monospace,monospace"></textarea>'+
+    '<div style="margin-top:8px"><a id="shdl" href="#" style="color:#e0b25e">download rows.json</a>'+
+    '<span style="color:#5a5070">  ·  </span><a href="./" style="color:#a99cc0">back to the game</a></div>';
+  document.body.appendChild(w);
+  const POSE=['idle','walk','run','attack','hurt','die','jump','fall','dash','block'];
+  const F=id=>document.getElementById(id);
+  const info=t=>{F('shinfo').textContent=t};
+  F('shfile').addEventListener('change',e=>{
+    const f=e.target.files&&e.target.files[0];
+    if(!f)return;
+    const rd=new FileReader();
+    rd.onload=()=>{const im=new Image();im.onload=()=>{try{sheetMake(im)}catch(err){info('failed: '+err.message)}};im.src=rd.result};
+    rd.readAsDataURL(f);
+  });
+  function sheetMake(im){
+    const lum=(r,g,b)=>0.299*r+0.587*g+0.114*b;
+    const sc=document.createElement('canvas');
+    sc.width=im.width;sc.height=im.height;
+    const sg=sc.getContext('2d');
+    sg.drawImage(im,0,0);
+    const W0=im.width,H0=im.height,all=sg.getImageData(0,0,W0,H0).data;
+    /* the right-hand column of art, to the right of the row labels */
+    const cols=new Array(W0).fill(0);
+    for(let x=0;x<W0;x++)for(let y=0;y<H0;y+=2){const i=(y*W0+x)*4;if(lum(all[i],all[i+1],all[i+2])>30)cols[x]++}
+    const bands=[];let cur=null;
+    for(let x=Math.round(W0*.15);x<W0;x++){
+      if(cols[x]){if(!cur)cur={a:x,b:x};else cur.b=x}
+      else if(cur&&x-cur.b>10){bands.push(cur);cur=null}
+    }
+    if(cur)bands.push(cur);
+    if(!bands.length){info('no art found in this image');return}
+    const col=bands[bands.length-1];
+    const rows=new Array(H0).fill(0);
+    for(let y=0;y<H0;y++)for(let x=col.a;x<=col.b;x++){const i=(y*W0+x)*4;if(lum(all[i],all[i+1],all[i+2])>30)rows[y]++}
+    const rbands=[];let rc=null;
+    for(let y=0;y<H0;y++){
+      if(rows[y]>1){if(!rc)rc={a:y,b:y};else rc.b=y}
+      else if(rc&&y-rc.b>4){rbands.push(rc);rc=null}
+    }
+    if(rc)rbands.push(rc);
+    const cells=rbands.filter(b=>b.b-b.a>30).map(band=>{
+      const d=sg.getImageData(col.a,band.a,col.b-col.a+1,band.b-band.a+1).data;
+      const w=col.b-col.a+1,h=band.b-band.a+1;
+      const rw=new Array(h).fill(0),cl=new Array(w).fill(0);
+      let x0=w,y0=h,x1=-1,y1=-1;
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const i=(y*w+x)*4;
+        if(lum(d[i],d[i+1],d[i+2])>30){rw[y]++;cl[x]++;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+      }
+      while(y0<=y1&&rw[y0]<2)y0++;
+      while(y1>=y0&&rw[y1]<2)y1--;
+      while(x0<=x1&&cl[x0]<1)x0++;
+      while(x1>=x0&&cl[x1]<1)x1--;
+      return{x:col.a+x0,y:band.a+y0,w:x1-x0+1,h:y1-y0+1};
+    });
+    if(!cells.length){info('no poses found in this image');return}
+    /* which upscale the sheet was drawn at: the block size with the flattest pixels */
+    const cost=(b,S)=>{
+      let best=1e9;
+      const d=sg.getImageData(b.x,b.y,b.w,b.h).data;
+      for(let oy=0;oy<S;oy++)for(let ox=0;ox<S;ox++){
+        const w=Math.floor((b.w-ox)/S),h=Math.floor((b.h-oy)/S);
+        if(w<4||h<4)continue;
+        let c=0;
+        for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+          let mr=0,mg=0,mb=0;
+          for(let dy=0;dy<S;dy++)for(let dx=0;dx<S;dx++){
+            const i=(((oy+y*S+dy)*b.w)+(ox+x*S+dx))*4;
+            mr+=d[i];mg+=d[i+1];mb+=d[i+2];
+          }
+          mr/=S*S;mg/=S*S;mb/=S*S;
+          for(let dy=0;dy<S;dy++)for(let dx=0;dx<S;dx++){
+            const i=(((oy+y*S+dy)*b.w)+(ox+x*S+dx))*4;
+            c+=Math.abs(d[i]-mr)+Math.abs(d[i+1]-mg)+Math.abs(d[i+2]-mb);
+          }
+        }
+        best=Math.min(best,c/(w*h));
+      }
+      return best;
+    };
+    const probe=cells.slice(0,4),scores={};
+    for(const S of [2,3,4,5])scores[S]=probe.reduce((t,b)=>t+cost(b,S),0)/probe.length;
+    const S=+Object.keys(scores).sort((a,b)=>scores[a]-scores[b])[0];
+    const frames=cells.map(b=>{
+      const d=sg.getImageData(b.x,b.y,b.w,b.h).data;
+      let best=null;
+      for(let oy=0;oy<S;oy++)for(let ox=0;ox<S;ox++){
+        const w=Math.floor((b.w-ox)/S),h=Math.floor((b.h-oy)/S);
+        if(w<4||h<4)continue;
+        const c=cost(b,S);
+        if(!best||c<best.c)best={ox:ox,oy:oy,w:w,h:h,c:c};
+      }
+      const px=[];
+      for(let y=0;y<best.h;y++)for(let x=0;x<best.w;x++){
+        let r=0,g=0,bl=0;
+        for(let dy=0;dy<S;dy++)for(let dx=0;dx<S;dx++){
+          const i=(((best.oy+y*S+dy)*b.w)+(best.ox+x*S+dx))*4;
+          r+=d[i];g+=d[i+1];bl+=d[i+2];
+        }
+        px.push([r/(S*S),g/(S*S),bl/(S*S)]);
+      }
+      return{w:best.w,h:best.h,px:px};
+    });
+    /* one palette for every pose, so a colour does not drift between frames */
+    const bins=new Map();
+    for(const f of frames)for(const p of f.px){
+      if(lum(p[0],p[1],p[2])<9)continue;
+      const k=(p[0]>>4)+','+(p[1]>>4)+','+(p[2]>>4);
+      const e=bins.get(k)||[0,0,0,0];
+      e[0]+=p[0];e[1]+=p[1];e[2]+=p[2];e[3]++;
+      bins.set(k,e);
+    }
+    const allB=[];
+    bins.forEach(e=>allB.push({c:[e[0]/e[3],e[1]/e[3],e[2]/e[3]],n:e[3]}));
+    const sat=c=>(Math.max(c[0],c[1],c[2])-Math.min(c[0],c[1],c[2]))/Math.max(1,Math.max(c[0],c[1],c[2]));
+    const bluey=c=>c[2]>c[0]+8&&c[2]>c[1]+2;
+    const common=allB.slice().sort((a,b)=>b.n-a.n).slice(0,18);
+    const coloury=allB.filter(e=>sat(e.c)>.18&&lum(e.c[0],e.c[1],e.c[2])>24).sort((a,b)=>b.n-a.n).slice(0,5);
+    const cool=allB.filter(e=>bluey(e.c)).sort((a,b)=>b.n-a.n).slice(0,4);
+    const pal=[];
+    for(const e of common.concat(coloury,cool)){
+      if(!pal.some(p=>Math.abs(p[0]-e.c[0])+Math.abs(p[1]-e.c[1])+Math.abs(p[2]-e.c[2])<12))pal.push(e.c);
+    }
+    const chars='abcdefghijklmnopqrstuvwxyzABCDEF';
+    const hex=c=>'#'+c.map(v=>Math.round(Math.min(255,Math.max(0,v))).toString(16).padStart(2,'0')).join('');
+    const snap=p=>{
+      if(lum(p[0],p[1],p[2])<9)return-1;
+      let best=0,bd=1e9;
+      for(let i=0;i<pal.length;i++){
+        const d=(p[0]-pal[i][0])**2+(p[1]-pal[i][1])**2+(p[2]-pal[i][2])**2;
+        if(d<bd){bd=d;best=i}
+      }
+      return best;
+    };
+    const out={pal:{},frames:{}},sizes={};
+    pal.forEach((c,i)=>out.pal[chars[i]]=hex(c));
+    frames.forEach((f,i)=>{
+      const grid=[];
+      let sx=0,sn=0;
+      for(let y=0;y<f.h;y++){
+        const row=[];
+        for(let x=0;x<f.w;x++)row.push(snap(f.px[y*f.w+x]));
+        grid.push(row);
+      }
+      for(let y=Math.max(0,f.h-6);y<f.h;y++)for(let x=0;x<f.w;x++)if(grid[y][x]>=0){sx+=x;sn++}
+      const name=POSE[i]||('pose'+(i+1));
+      out.frames[name]={x:-Math.round(sn?sx/sn:f.w/2),y:-f.h,r:grid.map(r=>r.map(c=>c>=0?chars[c]:' ').join(''))};
+      sizes[name]=f.w+'×'+f.h;
+    });
+    const js='const SPR_PAL={'+Object.keys(out.pal).map(k=>"'"+k+"':'"+out.pal[k]+"'").join(',')+'};\n'+
+      'const SPR={\n'+Object.keys(out.frames).map(n=>{
+        const f=out.frames[n];
+        return '  '+n+':{x:'+f.x+',y:'+f.y+',r:[\n'+f.r.map(r=>'    "'+r+'",').join('\n')+'\n  ]},';
+      }).join('\n')+'\n};';
+    F('shout').value=js;
+    const blob=new Blob([JSON.stringify(out)],{type:'application/json'});
+    F('shdl').href=URL.createObjectURL(blob);
+    info('upscale ×'+S+'   poses '+frames.length+'   palette '+pal.length+'   '+JSON.stringify(sizes));
+    /* show what it found, at a readable size */
+    const Z=Math.max(2,Math.min(6,Math.round(560/Math.max(1,cells.length*(cells[0].w+8)))));
+    const cw=Math.max(...cells.map(c=>c.w))+6,chh=Math.max(...cells.map(c=>c.h))+6;
+    const pv=F('shprev'),g=pv.getContext('2d');
+    pv.width=Math.min(cw*Z*frames.length,1400);
+    pv.height=chh*Z+18;
+    g.imageSmoothingEnabled=false;
+    g.fillStyle='#15111f';g.fillRect(0,0,pv.width,pv.height);
+    frames.forEach((f,i)=>{
+      const ox=i*cw*Z+4,oy=18;
+      for(let y=0;y<f.h;y++)for(let x=0;x<f.w;x++){
+        const c=f.px[y*f.w+x];
+        if(lum(c[0],c[1],c[2])<9)continue;
+        g.fillStyle=hex(pal[snap(c)]);
+        g.fillRect(ox+x*Z,oy+(f.h-f.h+y)*Z,Z,Z);
+      }
+      g.fillStyle='#ffd98a';g.font='bold 11px monospace';
+      g.fillText(POSE[i]||('pose'+(i+1)),ox,12);
+    });
+  }
+}
+if(typeof location!=='undefined'&&((location.search||'').indexOf('sheet')>=0||(location.hash||'')==='#sheet'))sheetTool();
 
 /* ---------------------------------------------------------------- render */
 /* Painted, not drawn: a violet night, the moon over the road, a castle on the hill
@@ -3412,6 +3619,14 @@ function title(){
   F(9);x.fillStyle='rgba(169,156,192,.75)';
   x.fillText('◀ ▶ walk   JUMP   ATK   DODGE   HEAL   USE',W/2,246);
 }
+/* the epilogue counts who stood with you, and how many times you fell */
+function endingText(n){
+  const e=ENDINGS[n]||ENDINGS[1];
+  if(n===3&&K.candleDead&&e.s2)return e.s2;
+  if(n===1&&K.warden>=2&&e.s2)return e.s2;
+  if(n===2&&K.graves.length>=3&&e.s2)return e.s2;
+  return e.s;
+}
 function endCard(){
   const e=ENDINGS[ending]||ENDINGS[1];
   scene(4);
@@ -3426,12 +3641,27 @@ function endCard(){
   x.fillText(e.t,W/2,84);
   R('rgba(224,178,94,.45)',W/2-56,94,112,1);
   x.fillStyle=INK;F(12);
-  const body=ending===3&&K.candleDead&&e.s2?e.s2:e.s;
+  const body=endingText(ending);
   body.split('\n').forEach((ln,i)=>x.fillText(ln,W/2,118+i*Math.round(18*uiScale)));
   x.fillStyle=DIM;F(11);
-  x.fillText('USE — return to the title',W/2,204);
-  x.fillText('endings found  '+K.endings.length+' / 3',W/2,222);
-  if(K.best[ending]){x.fillStyle='rgba(224,178,94,.7)';F(10);x.fillText('your fastest vigil · '+clock(K.best[ending]),W/2,240)}
+  x.fillText('USE — return to the title',W/2,196);
+  x.fillStyle='rgba(224,178,94,.75)';
+  x.fillText('SAVE — keep this card',W/2,212);
+  x.fillStyle=DIM;
+  x.fillText('endings found  '+K.endings.length+' / 3',W/2,228);
+  if(K.best[ending]){x.fillStyle='rgba(224,178,94,.7)';F(10);x.fillText('your fastest vigil · '+clock(K.best[ending]),W/2,242)}
+}
+/* the card is already on the canvas, so keeping it is just a download */
+function saveCard(){
+  try{
+    const c=document.getElementById('c');
+    const url=c.toDataURL('image/png');
+    const a=document.createElement('a');
+    a.href=url;a.download='the-last-bell-'+(ending||1)+'.png';
+    if(document.body&&document.body.appendChild)document.body.appendChild(a);
+    if(a.click)a.click();
+    snd('pick');
+  }catch(e){lastErr=String(e)}
 }
 /* one geometry for both drawing and hit-testing the menu */
 const MENU={mx:14,mw:192,my:46,mh:20,ox:228,ow:238,oy:40,og:26,oh:22};
@@ -3679,6 +3909,8 @@ function diagCard(){
     'window '+innerWidth+'×'+innerHeight+'   dpr '+(window.devicePixelRatio||1),
     'stage '+Math.round(r.width)+'×'+Math.round(r.height),
     'touches '+touches+'   audio '+(ac?ac.state:'none')+(K.mute?' muted':''),
+    'input '+touchN+' touch · '+mouseN+' pointer · '+(typeof document.querySelectorAll==='function'?document.querySelectorAll('#pad button').length:0)+' controls',
+    'offline '+(navigator.serviceWorker&&navigator.serviceWorker.controller?'ready':'not yet')+'   pad '+(document.getElementById('pad')?'on':'off'),
     'installed '+(standalone?'yes':'no')+'   save '+(localStorage.getItem(SAVE)||'').length+' b',
     'ua '+String(navigator.userAgent).slice(0,44),
     'last error '+(lastErr||'none')

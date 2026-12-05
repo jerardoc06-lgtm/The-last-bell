@@ -261,3 +261,46 @@ test('the frame watchdog only cuts effects when the frame rate is genuinely low'
   assert.equal(ev('fxOn()'), false);
   ev('autoFx=0;fpsAvg=0;slowT=0');
 });
+
+test('every pose of both sheets bakes to its own canvas', () => {
+  assert.equal(ev('Object.keys(KSPR).length'), 10);
+  assert.equal(ev('Object.keys(SKSPR).length'), 10);
+  assert.ok(ev('KSPR.jump.r.every(r=>r.length===KSPR.jump.r[0].length)'));
+  assert.ok(ev('SKSPR.hurt.r.every(r=>r.length===SKSPR.hurt.r[0].length)'));
+  const k = js('(()=>{const s=kSprite("jump");return {w:s.cv.width,h:s.cv.height,y:s.y}})()');
+  assert.equal(k.h, ev('KSPR.jump.r.length'));
+  assert.equal(k.w, ev('KSPR.jump.r[0].length'));
+  assert.equal(k.y, -k.h, 'the pose sits with its feet on the origin');
+});
+
+test('the knight picks his pose from the state he is in', () => {
+  ev('spawn(60,202);mode="play";p.roll=0;p.atk=0;p.ground=1;p.vx=0');
+  assert.equal(ev('knightFrame()'), 'idle');
+  assert.equal(ev('p.atk=.5;p.heavy=1;knightFrame()'), 'attack');
+  assert.equal(ev('p.atk=.2;p.heavy=1;knightFrame()'), 'hurt');
+  assert.equal(ev('p.atk=0;p.roll=.2;knightFrame()'), 'dash');
+  assert.equal(ev('p.roll=0;p.ground=0;p.vy=-40;knightFrame()'), 'jump');
+  assert.equal(ev('p.vy=40;knightFrame()'), 'fall');
+});
+
+test('the dead pick their pose from the fight states', () => {
+  ev('var tf=mkFoe(700,600,800,"skeleton");p.x=700;p.y=204');
+  assert.equal(ev('tf.state="wind";skelFrame(tf)'), 'attack');
+  assert.equal(ev('tf.state="strike";skelFrame(tf)'), 'hurt');
+  assert.equal(ev('tf.state="stun";skelFrame(tf)'), 'idle');
+  assert.equal(ev('tf.state="walk";tf.die=.2;skelFrame(tf)'), 'die');
+  assert.equal(ev('tf.die=0;tf.x=900;skelFrame(tf)'), 'walk');
+  assert.equal(ev('tf.x=720;skelFrame(tf)'), 'run');
+});
+
+test('the epilogue remembers who stood with you', () => {
+  ev('K.warden=0;K.candleDead=0;K.graves=[]');
+  assert.equal(ev('endingText(1)'), ev('ENDINGS[1].s'), 'alone, the plain words');
+  ev('K.warden=2');
+  assert.equal(ev('endingText(1)'), ev('ENDINGS[1].s2'), 'with the Warden at your back');
+  ev('K.graves=[{x:1,zi:0,n:1},{x:2,zi:0,n:1},{x:3,zi:1,n:1}]');
+  assert.equal(ev('endingText(2)'), ev('ENDINGS[2].s2'), 'three of your own dead behind you');
+  ev('K.candleDead=1');
+  assert.equal(ev('endingText(3)'), ev('ENDINGS[3].s2'), 'and hers');
+  ev('K.warden=0;K.candleDead=0;K.graves=[]');
+});
