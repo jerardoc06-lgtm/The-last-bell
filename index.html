@@ -2112,8 +2112,17 @@ function drawFoe(e){
   if(e.hp<=0&&!dying)return;
   shadowAt(e.x+6,e.y+e.h,14);
   x.globalAlpha=dying?clamp(e.die/.4,0,1):1;
-  x.save();x.translate(Math.round(e.x+6),Math.round(e.y+e.h));x.scale(e.face,dying?.55+.45*clamp(e.die/.4,0,1):1);
+  x.save();x.translate(Math.round(e.x+6),Math.round(e.y+e.h));x.scale(e.face,dying&&e.kind!=='skeleton'?.55+.45*clamp(e.die/.4,0,1):1);
   const flash=e.flash>0;
+  if(e.kind==='skeleton'){
+    /* the plain dead are drawn from the sheet, flash included */
+    const spr=skSprite(skelFrame(e));
+    if(spr&&x.drawImage)x.drawImage(spr.cv,spr.x,spr.y);
+    if(flash&&spr&&x.drawImage)x.drawImage(spr.w,spr.x,spr.y);
+    x.restore();x.globalAlpha=1;
+    if(!dying)foeBar(e,19,spr?e.y+e.h-spr.cv.height-5:e.y-7);
+    return;
+  }
   const bone=flash?'#ffffff':'#e4dcc4',boneD=flash?'#ffffff':'#b3a88e',boneS=flash?'#ffffff':'#8f866f';
   const k=e.state==='walk'?Math.round(Math.sin(t*11)*2):0;
   const bob=e.state==='walk'?Math.round(Math.abs(Math.sin(t*11))):0;
@@ -2175,11 +2184,14 @@ function drawFoe(e){
   x.restore();
   x.globalAlpha=1;
   if(dying)return;
-  const bw=e.kind==='choir'?26:19;
-  R('rgba(10,6,16,.8)',e.x-4,e.y-7,bw+2,4);
-  R('#b02a3a',e.x-4,e.y-6,Math.max(0,e.hp/e.maxhp*bw),2);
-  R('rgba(255,220,200,.5)',e.x-4,e.y-6,Math.max(0,e.hp/e.maxhp*bw),1);
-  if(e.state==='wind'){const ty=e.y-e.h-11;R('rgba(224,178,94,.85)',e.x+4,ty,3,8);R('rgba(224,178,94,.85)',e.x+4,ty+9,3,2)}
+  foeBar(e,e.kind==='choir'?26:19);
+}
+function foeBar(e,bw,by){
+  const y=by===undefined?e.y-7:by;
+  R('rgba(10,6,16,.8)',e.x-4,y,bw+2,4);
+  R('#b02a3a',e.x-4,y+1,Math.max(0,e.hp/e.maxhp*bw),2);
+  R('rgba(255,220,200,.5)',e.x-4,y+1,Math.max(0,e.hp/e.maxhp*bw),1);
+  if(e.state==='wind'){const ty=y-4;R('rgba(224,178,94,.85)',e.x+4,ty,3,8);R('rgba(224,178,94,.85)',e.x+4,ty+9,3,2)}
 }
 function shield(cx,cy,r,flash){
   const rim=flash?'#ffffff':'#7c85a3',wood=flash?'#ffffff':'#503722',wood2=flash?'#ffffff':'#3d2918';
@@ -2664,6 +2676,392 @@ const KSPR={
   ]},
 };
 /* sprite frames are baked to offscreen canvases the first time they are used */
+/* the common dead, from their own sheet: same pixel-row trick as the knight */
+const SKSPR_PAL={'a':'#191815','b':'#2a2825','c':'#0d0c09','d':'#27231d','e':'#15130d','f':'#38342c','g':'#332d26','h':'#49443a','i':'#5a5549','j':'#221e18','k':'#3b3933','l':'#443d35','m':'#766c57','n':'#6a6558','o':'#867c66','p':'#655a49','q':'#96896b','r':'#1e2329','s':'#252a34','t':'#1a1d23','u':'#293239'};
+const SKSPR={
+  idle:{x:-17,y:-39,r:[
+    "          cfnmooomge              ",
+    "        cgpmoqqqqqqhc             ",
+    "       clmmmoqqqqqqqm             ",
+    "      chmooooqqqqqqqqmc           ",
+    "      eimoooppoqqqqqqqc           ",
+    "      chmmmmpplooqqqqqc           ",
+    "      clppnnihhmopfliqc           ",
+    "      clhppphlmqngedhoc           ",
+    "      cffhhhhoqqmfegpnc           ",
+    "       cgkkfkpqooiliol            ",
+    "        ccceeahnnipoqe            ",
+    "      cecklgeceddfpqoi            ",
+    "      ajgpmnik ccdioioc           ",
+    "    cejdhnmmnikc eblfh            ",
+    "    eaedhimmmiheeec cc            ",
+    "    aa bhhmmihheade               ",
+    "   ejjaghhihhlgeeddj              ",
+    "   dbdc cejdglcddjbb              ",
+    "   dgde cnfajgcgheej              ",
+    "   dgdeejqd  anmqqh               ",
+    "   bgdekofeafk cagb               ",
+    "   bddfmndcccenmqle               ",
+    "   bdajjbjc  cajac                ",
+    "   bjecaqjfjdfaccc                ",
+    "  adac ceqhaghhegj                ",
+    "  bjc   clokeadaaae               ",
+    "  bjccdfcalfneabeae               ",
+    "  bj efgahpmmgffeae               ",
+    " jbjccaaamqqmjlddj                ",
+    "cgbjc   cgmmhjkaflkffc            ",
+    "cgjac    afgggagfkhiiggga         ",
+    "abcc      fgafcbddgglhhnhdja      ",
+    "bd       bniajccc jbggghipikjae   ",
+    "da      cmij    kac  bgfffgfiifee ",
+    "a       infc    hge     abbbgliihc",
+    "        idcc    fdae        dggffk",
+    "      elj ec    gjdgc             ",
+    "     ckggimma   jbgbb             ",
+    "     cfjlioon                     ",
+  ]},
+  walk:{x:-15,y:-37,r:[
+    "            ghpmoqqqonk   ",
+    "           dpmmoqqqqqqok  ",
+    "         cgpmomoqqqqqqqoh ",
+    "         ehmoomnmqqqqqqqoc",
+    "         ehpmmmpnmqqqqqqqe",
+    "         ehpmmmmphooooooqe",
+    "         ehipppiihomhediqc",
+    "         ekliiippqqpjcjhoc",
+    "          cfllkioqqohefmh ",
+    "           ceeejfnqompoqj ",
+    "          cclldccdfhhpqqf ",
+    "          capnihbccadiomqc",
+    "       ca aknoqnigccakndnc",
+    "       aacddhmmhiheceeaca ",
+    "      ejacbghpihihacec    ",
+    "      dgjebfkhhhlgacadc   ",
+    "      dgjecejdbgfcaacjd   ",
+    "      dgdaejhacjbdggeaa   ",
+    "     cbgdajfqb  ehimna    ",
+    "     dggdejgqgjggceeha    ",
+    "    cdbdjegqfecejinoge    ",
+    "   eddbjacaaenog cee      ",
+    "   egdbecjgiojegojffe     ",
+    "  caggbc dghmqnajfqol     ",
+    "  aggbd  jffeelneoqqoh    ",
+    "  jggga   bgffgbjiomij    ",
+    " abggbe   ebflfdcepifet   ",
+    "adgggdc    bgiibedbjbkg   ",
+    "dbdjgc     ckmndcbbbkfc   ",
+    "daeca       hmlccdjbgba   ",
+    "ac          bhj  e cedn   ",
+    "          cdohd    affh   ",
+    "         ahohg      dhh   ",
+    "         dinec      dkgc  ",
+    "        bkjee       jfjkib",
+    "       jfflooh      jfkgdg",
+    "       abkipqok      cc   ",
+  ]},
+  run:{x:-13,y:-35,r:[
+    "               eiiipiih   ",
+    "             afimqqqqqqne ",
+    "            ehmmmqqqqqqqna",
+    "           chmommoqqqqqqqn",
+    "           cioommmoqqqqqqq",
+    "           cimomnipmoqqqqq",
+    "           chppmpihmoopnmq",
+    "           clhpihlimohceho",
+    "            jfihhioqogcelm",
+    "             jggkiqoqpjdqi",
+    "                cccnommmqg",
+    "           cchinilecflhoqo",
+    "            ginqonhjccjmhn",
+    "        cdccdbhopplfc ebcd",
+    "        bbajghipiihbcac   ",
+    "       agbtajdkhhkfbcge   ",
+    "      abgbtc egffkjatff   ",
+    "      bbbtaacldc acakajd  ",
+    "     egbtaarahnp  abbbeqe ",
+    "    agbjaetkaimp    cadqec",
+    "   ebbjec auanijqqqnigqqol",
+    "  abbdaec  eejnqcc  cgqmmi",
+    " dgggdec  ebaeejoqonffihnj",
+    " gggdac   dkllkecc cccccc ",
+    " bjade    edgffddggd      ",
+    "ae ca      dgggfbbkd      ",
+    "e          ahdgfdtbd      ",
+    "         ccediige tec     ",
+    "        ekhefpid  cec     ",
+    "       cghpknbae cdk      ",
+    "     eeffgil     dkd      ",
+    "    cfhgfnkc     jdccc    ",
+    "     chnecc     ejeghk    ",
+    "      enong     jfffliic  ",
+    "       cmohj     cc ccc   ",
+  ]},
+  attack:{x:-20,y:-31,r:[
+    "                       ehippid    ",
+    "                     cimoooqqope  ",
+    "                     dmooooqqqomd ",
+    "                    ahmommqqqqqqoj",
+    "                    jhmompqqqqqqqo",
+    "                    dimmmpmqqqqqqm",
+    "                    dhpnphmqompmqm",
+    "                    jglhhiqqdeelol",
+    "                 caa cjknqqobeefmc",
+    "                bdeckhdchoqqgehii ",
+    "             cdbbajfnmmgefoomnmnc ",
+    "           cjdgaeeghmmondefipmqoi ",
+    "         eajdddc akhmmmphdcfgipin ",
+    "       eaddjaeeecedbihhhilcc djjd ",
+    "      edbbdeeeaeccadflllkbc       ",
+    "    edggggdjaae  jlpedkdccae ee   ",
+    "   edbggggdeeccecghiccbjaeee lf   ",
+    "  adgdggbjeec tbefoaeeccda  jila  ",
+    " cbbgdjaeeee tsuacckqqjcecj flnnj ",
+    " dbbdae  ce cbuuakooaedhfek klhha ",
+    "dbaae    cccabrjecejqqoga   jgfj  ",
+    "da         errtbdajfeaee     c    ",
+    "e          caablfddfajadgaac      ",
+    "             abgddjabfaebiilb     ",
+    "             tjbbdddgbc ehffnk    ",
+    "              cahacd d      nl    ",
+    "           akgpida         igc    ",
+    "          akihhgc          dfe    ",
+    "           jhoff           jj     ",
+    "            anola          kjjdgg ",
+    "             hnlj          iklhpi ",
+  ]},
+  hurt:{x:-17,y:-33,r:[
+    "       akooomooij                              ",
+    "      jhoqqqqqqoia                             ",
+    "     ehmoqqqqqqqqp                             ",
+    "     dpmmoqqqqqqqq                             ",
+    "     nmmmpmoooqqqq                             ",
+    "     pmmnpioqbjhoo                             ",
+    "     ipmpllodcchmn                             ",
+    "     fipilond bhmn                             ",
+    "     cgllhpoihinnf                             ",
+    "      adjddinmnopg        ec                   ",
+    "       agkfbjbhhcg   addeeba                   ",
+    "      elmmoiicceaeecbhmpjkjjaeeaaaaae          ",
+    "      lnmmmpicioommdhnoohhjfhhlhiiiihecc cc    ",
+    "      lpnnpiihe    ckpnnjljdgggfffiiihhhhnhc   ",
+    "   cr khniiiecioooodejhkcgeadhilfffllllffgfihhn",
+    "   cd egkkffjbaeeee   cecde  eeccceediihfgfhggf",
+    "   cbccaaaeebhhfihc      ac          aaeeejlccc",
+    "   cbeee ehdhldlid       c                cd   ",
+    "   dgjeecefajjffj                              ",
+    "  egbgaac  ecjhb  ajc                          ",
+    " cagbbaac eecadbjagfe                          ",
+    " eajggaaceggbgglihgde                          ",
+    " ajjggaaaejbhiinirrkld                         ",
+    "edjjggaaac kjeattsscahi                        ",
+    "jjaaagjaeegmfctuuuucedlh                       ",
+    "aecc daecapql trrus  cjkh                      ",
+    "     c ccahmd  etas   cfo                      ",
+    "       cejjbc  cc r   cfkc                     ",
+    "       efqo       e    cjbc                    ",
+    "     ddgpie             jfe                    ",
+    "     ge                 adllfj                 ",
+    "    jjiiibc            cddbihbj                ",
+    "    bbioohg             cccaecc                ",
+  ]},
+  die:{x:-19,y:-23,r:[
+    "            ednpnmib                 ",
+    "           ebpmmqqopb                ",
+    "          egimmmqqqqpd               ",
+    "          dimmhpqqqqom               ",
+    "       ca bhmmpfmqqqqo               ",
+    "       tt dffindmoqqqm               ",
+    "      esrreejagqqqommm               ",
+    "     ctsrsaeecdolffhng               ",
+    "     asssraac dmacjhi                ",
+    "    ctsrtaadjaalkkhif                ",
+    "    trrtcakipkj hhilc                ",
+    "   rrrttclnpnnhcceae  c              ",
+    "   rrraaclipniheajincena             ",
+    "  rrtaaacflhnhlcnmi ceka   dmgjc     ",
+    " crrtaactfhihkengjdikdatjdhofooh     ",
+    " artaae  ceeeccjeiilfkastbbdjddfb    ",
+    "crtaac  ccfbeaajpilgglabtdjacjbbde   ",
+    "abcae  cccik aablaedjkcdaac  akbad   ",
+    "dt ac  c  kb   bcfgajgeaac    kgdjee ",
+    "da e     eaajddeanidjcdja     fgjjbld",
+    "a      e nmnooojniimneoohe    ejjjbhn",
+    "       e ooheec    bhaooqobc         ",
+    "           lqqqefkhgeadjihda         ",
+  ]},
+  jump:{x:-16,y:-34,r:[
+    "                        aimommi      ",
+    "                       bnoqqqqomhc   ",
+    "                      apmqqqqqqqonc  ",
+    "                      immmoqqqqqqqn  ",
+    "                      hmmmpqqqqqqqqc ",
+    "                      imnpipqqqqqqqc ",
+    "           cdddbaae  chppihiopiimqqc ",
+    "       jjdbdbbbgdjjeecghhhnooecdhqi  ",
+    "    agggggggbbbgggaahhjbkpqqoccdkoe  ",
+    "  cadbgfffbjeeeaeebimmhjdghoodjhmic  ",
+    "  caadfffjaeeaeeccfnnomhjeafinmooj   ",
+    "  abffbeeeeajaeec gimmmideaeghmqooc  ",
+    " abggjcaaejdaechihfgnpihjjbeeaimkm   ",
+    "cdbjc caajdjceeopibjkfkeaagbaadaej   ",
+    "cda    eajdceiofjccaaaecdhabbba      ",
+    "tt      aacccgqac ebdcggkbeefbe      ",
+    "a           efhga cgbgliihkleccc     ",
+    "            aiookc efhbjbfibccjc caij",
+    "           cbpomhd  eeiooi   bf efbii",
+    "            alphhgaeegfceea  cehhkfkn",
+    "            cjhljagdadbdbga    aajdhi",
+    "              ecejggfinnhfjl     ccaj",
+    "                jdjbeaatrbjhnmf      ",
+    "                cbltrrrsrteaadhk     ",
+    "                 ikcrrrstccjdlfe     ",
+    "                cnhcrrtracjkfgj      ",
+    "                nqhctt teeffd        ",
+    "              jcnneet   cbbd         ",
+    "          cadddnkcc c    jg          ",
+    "          fbbfbhj        anj         ",
+    "          kgdec          ahd         ",
+    "          khl             ac         ",
+    "          kih                        ",
+    "          hh                         ",
+  ]},
+  fall:{x:-17,y:-34,r:[
+    " b              d                 ",
+    " b             f                  ",
+    "dg       tre   f                  ",
+    "bbe      sst edg                  ",
+    "bsb  atatsurttbbc     giiiih      ",
+    "rsscctsssssurrbbj   cbnoqqqopl    ",
+    "rssbtrsssrsurttbd   bmooqqqqoofc  ",
+    " tsbatrssrsusrabd  almooqqqqqqogc ",
+    " cabbatrsurssradbj dimmmoqqqqqqod ",
+    "  cbbtatsssrsrttrbadimmpmoqqqqqqd ",
+    "   cdsrarrsssssrtaedhpphpoooooqqd ",
+    "    cbgbrtrrsssrce jlhlhpmhjghqoj ",
+    "     cbfbrtttrrabhfjalhmoijcahqhc ",
+    "      ctjdbtttckpmphjjkoqnfcgioe  ",
+    "         adbbjjlmmpikccjmonhmqe   ",
+    "            ccjgimnikca glioqqhc  ",
+    "          galpiahhihkcjaccbpmioe  ",
+    "          nbfphcllhdacadjcefkekc  ",
+    "         bikde  agdeabcjbbjc      ",
+    "        cnlik   ajaedkbbjbbc      ",
+    "       chdhh    jlhajjikaeccc c   ",
+    "      aiqqdc   ccccnqqdikccijdoobe",
+    "     cfoqole cdgdbjeadjeec enjbdlf",
+    "     figncia cllbdjlhfejgb  eeeebk",
+    "     jfekcbc cbloaefgfbdlifa     a",
+    "       cb     eflokctssegkgl      ",
+    "               eelgbabrcedd       ",
+    "               ecdiqbeeegfe       ",
+    "             ccboqmbjdbdc         ",
+    "            agkkhhbeagc           ",
+    "            jfffc ccbj            ",
+    "            dff    cg             ",
+    "            jpn                   ",
+    "            jnn                   ",
+  ]},
+  dash:{x:-20,y:-32,r:[
+    "                        cccclippih    ",
+    "                      ajlhipmqqqqohhc ",
+    "                         chmoqqqqqqohe",
+    " cbdffbbbec c       ajklhipoooqqqqqqqg",
+    "     ebggggbde         cginompqqqqqqqo",
+    "     ceggggggggggc  cbghhipmmnpqqqqqqq",
+    "    cbfggggggggggggggbccekpnphioooqoqq",
+    "     eadgddbgggggggbajklkdlihiiopggpqn",
+    "    eacebjjdbggggggddfinifdfhpomgaafok",
+    "   jbffffgbggbjejjajhipmiifchoooieahmj",
+    "   adbggjjeeeecceeeebinmiigcafoophiqbc",
+    "bcceeeaaeeaaec neqqojlhiifaadadlpmoqjc",
+    "       aaaaaae oedbjejhhd cjdacakioooa",
+    "       aeaajjahhibceceadabbabbc dlijne",
+    "     ceeajaeeaihha eaaaaclfdadbe ea a ",
+    "     eecjfaedgjnc calkkeeclhcddc      ",
+    "        edjdmqqgaejgcjhqqhbbh         ",
+    "    eaefbcaimoogjbc hjejahfe          ",
+    "    cc cecebnmndbjdjajionjjagb        ",
+    "     ce ejjdficfbjllgbabgdeghlb       ",
+    "      e edbfdaafehkfkfjjc cfhilc      ",
+    "           aaeagckffkfhij eginkc      ",
+    "              cceccdiigfiihcc         ",
+    "              tbgbgjc hhffhiic        ",
+    "               caeaabb caflhlhla      ",
+    "                   hdec khalkhlkf     ",
+    "            abj fbjbccjhnl ajkkffb    ",
+    "            dfkjgdaacamoe    aeeae    ",
+    "           cdjeac   bhmd              ",
+    "            dd     dfgjc              ",
+    "            efd   agghiii             ",
+    "            cbhb  aghioqqn            ",
+  ]},
+  block:{x:-15,y:-33,r:[
+    "                 jhmoooopd               ",
+    "                eimoqqqqqojc             ",
+    "               ehjjoqqqqqqqd             ",
+    "               eibehqqqqqqqn ab          ",
+    "               cjfecc                    ",
+    "       cbgeehmmhjfjflhiiiiiiiipnppiig    ",
+    "       cfkdanomlagjffgggggffhhllllflhhhin",
+    "        eeejhnijafafkffgggffllllllfkkdjde",
+    "          cnejecagc       c     c  bf    ",
+    "         chlnkjjddcdhiipnmjcadglj        ",
+    "         emdmllhfc cegliqqofedglf        ",
+    "        bichjfhlbctaccdhologejglk        ",
+    "        ko jkfgkb tbaejfijljejglf        ",
+    "         e hhjcajjarsreaecc ejdlf        ",
+    "       cccccec cdfcarstda ceeedlf        ",
+    "      cbdececcfkccaajaadakeikjjlf        ",
+    "      dbjaeeccejnnoolkk ckelifjlf        ",
+    "     agdaaaaccfg ceaikc  a fhfalf        ",
+    "    dfbjaaaa  cefnmacc     eecjlf        ",
+    "   jggaajaacec jggcec      ceadlf        ",
+    "   bgbaaaaeeddeafbejbc     ejjdlk        ",
+    "  ebgjaaaacbbkkdddkhfc     ajjdlk        ",
+    " bgbdeaaajajjdklhhibelg    adjdlf        ",
+    "ddbgaeaaajcankjcccatgffkkc cjddlf        ",
+    "dbgdc cajackobatrrrrc ckhiacjddfg        ",
+    "dbbc  caaceqojatssrrc  cdlbajjdbc        ",
+    "cbj   ce jooj arrtra    ccfjejdd         ",
+    "cb     cjdlhccatc r     chka ebj         ",
+    "      ediooctcce  t     eha  cd          ",
+    "     chhkdc     cc      jlc              ",
+    "     bjfj               dd               ",
+    "   efgdk               ebdj              ",
+    "   dhnmke              jdbdfba           ",
+  ]},
+};
+const skSprCache={};
+function skSprite(name){
+  if(skSprCache[name]!==undefined)return skSprCache[name];
+  const f=SKSPR[name]||SKSPR.idle;
+  if(typeof document==='undefined'||!document.createElement){skSprCache[name]=null;return null}
+  const rows=f.r,w=rows[0].length,h=rows.length;
+  const bake=function(white){
+    const cv=document.createElement('canvas');
+    cv.width=w;cv.height=h;
+    const g=cv.getContext('2d');
+    for(let y=0;y<h;y++){
+      const row=rows[y];
+      for(let px=0;px<w;px++){
+        if(row[px]===' ')continue;
+        g.fillStyle=white?'#ffffff':SKSPR_PAL[row[px]];
+        g.fillRect(px,y,1,1);
+      }
+    }
+    return cv;
+  };
+  skSprCache[name]={cv:bake(false),w:bake(true),x:f.x,y:f.y};
+  return skSprCache[name];
+}
+/* the pose of the dead, read off the same states the fight uses */
+function skelFrame(e){
+  if(e.die>0)return 'die';
+  if(e.state==='wind')return 'attack';
+  if(e.state==='strike')return 'hurt';
+  if(e.state==='stun'||e.state==='guard')return 'idle';
+  return (p&&Math.abs(p.x-e.x)<130&&Math.abs(p.y-e.y)<34)?'run':'walk';
+}
 const kSprCache={};
 function kSprite(name){
   if(kSprCache[name]!==undefined)return kSprCache[name];
