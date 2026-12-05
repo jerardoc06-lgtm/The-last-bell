@@ -2602,10 +2602,19 @@ function kSprite(name){
 /* which pose the knight is in: the same timings the drawn pose used */
 function knightFrame(){
   if(p.roll>0)return 'attack';
-  if(p.atk>.08)return p.atk>(p.heavy?.1:.24)?'attack':'hurt';
+  if(p.atk>.08)return p.atk>(p.heavy?.38:.24)?'attack':'hurt';
   if(!p.ground)return 'run';
   if(Math.abs(p.vx)>10)return Math.floor(t*16)%2?'walk':'run';
   return 'idle';
+}
+/* a crescent of light along the arc a blade takes, bright side toward its tip */
+function slashTrail(cx,cy,r1,r2,a0,a1,alpha){
+  x.fillStyle='rgba(255,240,200,'+alpha+')';
+  x.beginPath();
+  x.arc(cx,cy,r2,a0,a1,false);
+  x.arc(cx,cy,r1,a1,a0,true);
+  x.closePath();
+  x.fill();
 }
 function drawPlayer(){
   if(!p)return;
@@ -2622,13 +2631,12 @@ function drawPlayer(){
   /* the knight himself is a sprite now; the steel sweep of a cut stays as light */
   const spr=kSprite(knightFrame());
   if(spr&&x.drawImage)x.drawImage(spr,-17,-42+b);
-  if(p.heavy&&p.atk>.1){
-    x.fillStyle='rgba(255,226,160,.14)';
-    x.beginPath();x.moveTo(0,-16);x.arc(0,-14,34,Math.PI*1.15,Math.PI*1.95);x.closePath();x.fill();
-  }else if(!p.heavy&&p.atk>.08){
-    const hi=p.swingN%2===0,yy=hi?-24:-15;
-    x.fillStyle='rgba(255,240,200,.14)';
-    x.beginPath();x.moveTo(6,yy-4);x.arc(6,yy,26,Math.PI*.7,Math.PI*.7+Math.PI*.7);x.closePath();x.fill();
+  /* the light of the cut only exists while the blade is out, and rides its line */
+  if(p.atk>.08){
+    if(p.atk<=(p.heavy?.38:.24)){
+      if(p.heavy)slashTrail(8,-15,10,24,-Math.PI*.18,Math.PI*.22,.19);
+      else slashTrail(10,-16,9,19,-Math.PI*.12,Math.PI*.20,.22);
+    }
   }
   x.restore();
   x.globalAlpha=1;
